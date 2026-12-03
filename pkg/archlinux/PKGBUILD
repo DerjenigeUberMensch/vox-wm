@@ -1,1 +1,42 @@
-TODO
+# Maintainer: DerjenigeUberMensch
+
+pkgname=vox-wm-git
+arch=('x86_64')
+url="https://github.com/DerjenigeUberMensch/vox-wm"
+license=('MPL-2.0')
+provides=("vox-wm=$pkgver")
+conflicts=('vox-wm')
+source=("vox-wm::git+${url}.git#branch=Experimental")
+sha256sums=('SKIP')
+
+
+build() {
+    cd "$srcdir/vox-wm"
+    make release
+}
+
+
+depends=(
+    'glibc'
+    'libx11'
+    'libxcb'
+    'xcb-util'
+    'xcb-util-errors'
+    'xcb-util-cursor'
+    'xcb-util-image'
+    'xcb-util-keysyms'
+    'xcb-util-wm'
+    'xcb-util-xrm'
+    'dmenu'
+)
+
+makedepends=('git')
+
+optdepends=(
+    'st: Default terminal emulator'
+    'xorg-server: X11 display server'
+    'xorg-xinit: Starting via startx'
+    'playerctl: Media key support'
+    'brightnessctl: Brightness controls'
+)
+
