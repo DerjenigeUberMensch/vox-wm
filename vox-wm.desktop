@@ -1,11 +1,9 @@
 [Desktop Entry]
 Name=vox-wm
 GenericName=Window Manager
-Comment=X Server Event Handler (XEH)
+Comment=Lightweight XCB window manager
 Exec=vox-wm
 TryExec=vox-wm
-Terminal=true
+Terminal=false
 Type=Application
-Categories=
-NoDisplay=true
-Hidden=true
+DesktopNames=vox-wm
