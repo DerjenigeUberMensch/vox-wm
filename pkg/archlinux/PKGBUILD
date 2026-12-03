@@ -1,20 +1,13 @@
 # Maintainer: DerjenigeUberMensch
 
+conflicts=('vox-wm')
 pkgname=vox-wm-git
+pkgver=4.8.0.r0
+pkgrel=1
+pkgdesc="Lightweight XCB window manager"
 arch=('x86_64')
 url="https://github.com/DerjenigeUberMensch/vox-wm"
 license=('MPL-2.0')
-provides=("vox-wm=$pkgver")
-conflicts=('vox-wm')
-source=("vox-wm::git+${url}.git#branch=Experimental")
-sha256sums=('SKIP')
-
-
-build() {
-    cd "$srcdir/vox-wm"
-    make release
-}
-
 
 depends=(
     'glibc'
@@ -34,9 +27,33 @@ makedepends=('git')
 
 optdepends=(
     'st: Default terminal emulator'
+    'thunar: Default file manager'
     'xorg-server: X11 display server'
     'xorg-xinit: Starting via startx'
     'playerctl: Media key support'
     'brightnessctl: Brightness controls'
+    'libpulse: Volume controls through pactl'
 )
 
+provides=('vox-wm')
+conflicts=('vox-wm')
+
+source=("vox-wm::git+${url}.git#branch=Experimental")
+sha256sums=('SKIP')
+
+pkgver() {
+    cd "$srcdir/vox-wm"
+
+    git describe --long --tags --abbrev=7 --match 'v[0-9]*' |
+        sed -E 's/^v//;s/-([0-9]+)-g([0-9a-f]+)$/.r\1.g\2/;s/-/./g'
+}
+
+build() {
+    cd "$srcdir/vox-wm"
+    make release
+}
+
+package() {
+    cd "$srcdir/vox-wm"
+    make install INSTALL_PREFIX=/usr DESTDIR="$pkgdir"
+}
