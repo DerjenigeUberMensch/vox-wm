@@ -60,13 +60,17 @@ LINK_FLAGS = ${LINKERFLAGS} ${ARCH} ${HIDEFLAGS}
 RLINK_FLAGS = ${LINKRELEASE}
 # Additional debug-specific linker settings
 DLINK_FLAGS = ${LINKDEBUG}
+
 # Destination directory, like a jail or mounted system
-DESTDIR = /
+DESTDIR ?=
 # Install path (bin/ is appended automatically)
-INSTALL_PREFIX = usr/local
-LOCAL_SHARE_PREFIX = $(HOME)/.local/share
-XSESSION_PREFIX = ${LOCAL_SHARE_PREFIX}/xsessions
-APPLICATION_PREFIX = ${LOCAL_SHARE_PREFIX}/applications
+INSTALL_PREFIX ?= /usr/local
+BIN_PREFIX ?= $(INSTALL_PREFIX)/bin
+SHARE_PREFIX ?= $(INSTALL_PREFIX)/share
+
+XSESSION_PREFIX ?= $(SHARE_PREFIX)/xsessions
+APPLICATION_PREFIX ?= $(SHARE_PREFIX)/applications
+
 #### END PROJECT SETTINGS ####
 
 # Optionally you may move the section above to a separate config.mk file, and
@@ -254,24 +258,18 @@ dirs:
 # Installs to the set path
 .PHONY: install
 install:
-	@echo "Installing to $(DESTDIR)$(INSTALL_PREFIX)/bin"
-	@echo "Installing .desktop file to $(XSESSION_PREFIX)"
-	@echo "Installing .desktop file to $(APPLICATION_PREFIX)"
-	@mkdir -p $(XSESSION_PREFIX)
-	@mkdir -p ${APPLICATION_PREFIX}
-	@$(INSTALL_PROGRAM) vox-wm.desktop $(XSESSION_PREFIX)/vox-wm.desktop
-	@$(INSTALL_PROGRAM) vox-wm.desktop $(APPLICATION_PREFIX)/vox-wm.desktop
-	@$(INSTALL_PROGRAM) $(BIN_PATH)/$(BIN_NAME) $(DESTDIR)$(INSTALL_PREFIX)/bin
+	@echo "Installing to $(DESTDIR)$(BIN_PREFIX)"
+	@$(INSTALL_PROGRAM) -Dm755 $(BIN_PATH)/$(BIN_NAME) "$(DESTDIR)$(BIN_PREFIX)/$(BIN_NAME)"
+	@echo "Installing session entry"
+	@$(INSTALL_DATA) -D vox-wm.desktop "$(DESTDIR)$(XSESSION_PREFIX)/vox-wm.desktop"
 
 # Uninstalls the program
 .PHONY: uninstall
 uninstall:
-	@echo "Removing $(DESTDIR)$(INSTALL_PREFIX)/bin/$(BIN_NAME)"
-	@echo "Removing $(XSESSION_PREFIX)/vox-wm.desktop"
-	@echo "Removing $(APPLICATION_PREFIX)/vox-wm.desktop"
-	@$(RM) $(XSESSION_PREFIX)/vox-wm.desktop
-	@$(RM) $(APPLICATION_PREFIX)/vox-wm.desktop
-	@$(RM) $(DESTDIR)$(INSTALL_PREFIX)/bin/$(BIN_NAME)
+	@echo "Removing $(DESTDIR)$(BIN_PREFIX)/$(BIN_NAME)"
+	@$(RM) "$(DESTDIR)$(BIN_PREFIX)/$(BIN_NAME)"
+	@echo "Removing session entry"
+	@$(RM) "$(DESTDIR)$(XSESSION_PREFIX)/vox-wm.desktop"
 
 # Removes all build files
 .PHONY: clean
