@@ -2,7 +2,7 @@
 
 conflicts=('vox-wm')
 pkgname=vox-wm-git
-pkgver=4.8.0.r0
+pkgver=4.8.0.r5.ge609a83
 pkgrel=1
 pkgdesc="Lightweight XCB window manager"
 arch=('x86_64')

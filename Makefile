@@ -60,16 +60,13 @@ LINK_FLAGS = ${LINKERFLAGS} ${ARCH} ${HIDEFLAGS}
 RLINK_FLAGS = ${LINKRELEASE}
 # Additional debug-specific linker settings
 DLINK_FLAGS = ${LINKDEBUG}
-
-# Destination directory, like a jail or mounted system
+# Optional staging directory used by package builders
 DESTDIR ?=
-# Install path (bin/ is appended automatically)
+# Installation paths (without DESTDIR)
 INSTALL_PREFIX ?= /usr/local
 BIN_PREFIX ?= $(INSTALL_PREFIX)/bin
 SHARE_PREFIX ?= $(INSTALL_PREFIX)/share
-
 XSESSION_PREFIX ?= $(SHARE_PREFIX)/xsessions
-APPLICATION_PREFIX ?= $(SHARE_PREFIX)/applications
 
 #### END PROJECT SETTINGS ####
 
@@ -114,9 +111,9 @@ endif
 # Comment/remove this section to remove versioning
 USE_VERSION := false
 # If this isn't a git repo or the repo has no tags, git describe will return non-zero
-ifneq ($(shell git describe > /dev/null 2>&1 ; echo $$?), 0)
+ifeq ($(shell git describe --tags --match 'v[0-9]*' > /dev/null 2>&1 ; echo $$?), 0)
 	USE_VERSION = true
-	VERSION = $(shell git describe --tags --long --dirty --always | sed 's/v\([0-9]*\)\.\([0-9]*\)\.\([0-9]*\)-\?.*-\([0-9]*\)-\(.*\)/\1 \2 \3 \4 \5/g')
+	VERSION = $(shell git describe --tags --long --dirty --match 'v[0-9]*' | sed 's/v\([0-9]*\)\.\([0-9]*\)\.\([0-9]*\)-\?.*-\([0-9]*\)-\(.*\)/\1 \2 \3 \4 \5/g')
 	VERSION_MAJOR = $(word 1, $(VERSION))
 	VERSION_MINOR = $(word 2, $(VERSION))
 	VERSION_PATCH = $(word 3, $(VERSION))
@@ -259,8 +256,8 @@ dirs:
 .PHONY: install
 install:
 	@echo "Installing to $(DESTDIR)$(BIN_PREFIX)"
-	@$(INSTALL_PROGRAM) -Dm755 $(BIN_PATH)/$(BIN_NAME) "$(DESTDIR)$(BIN_PREFIX)/$(BIN_NAME)"
-	@echo "Installing session entry"
+	@$(INSTALL_PROGRAM) -Dm755 "$(BIN_PATH)/$(BIN_NAME)" "$(DESTDIR)$(BIN_PREFIX)/$(BIN_NAME)"
+	@echo "Installing session entry to $(DESTDIR)$(XSESSION_PREFIX)"
 	@$(INSTALL_DATA) -D vox-wm.desktop "$(DESTDIR)$(XSESSION_PREFIX)/vox-wm.desktop"
 
 # Uninstalls the program
@@ -268,7 +265,7 @@ install:
 uninstall:
 	@echo "Removing $(DESTDIR)$(BIN_PREFIX)/$(BIN_NAME)"
 	@$(RM) "$(DESTDIR)$(BIN_PREFIX)/$(BIN_NAME)"
-	@echo "Removing session entry"
+	@echo "Removing $(DESTDIR)$(XSESSION_PREFIX)/vox-wm.desktop"
 	@$(RM) "$(DESTDIR)$(XSESSION_PREFIX)/vox-wm.desktop"
 
 # Removes all build files
@@ -306,3 +303,4 @@ $(BUILD_PATH)/%.o: $(SRC_PATH)/%.$(SRC_EXT)
 	$(CMD_PREFIX)$(COMPILER) $(CFLAGS) $(INCLUDES) -MP -MMD -c $< -o $@
 # 	@echo -en "\t Compile time: "
 # 	@$(END_TIME)
+
