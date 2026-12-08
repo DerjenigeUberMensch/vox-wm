@@ -12,6 +12,8 @@ extern WM _wm;
 extern UserSettings _cfg;
 extern XCBAtom netatom[];
 
+static void detachfocus(Client *c);
+
 void
 arrangeq(Desktop *desk)
 {
@@ -180,9 +182,14 @@ attachfocusafter(Client *start, Client *after)
     if(ISOVERRIDEREDIRECT(after))
     {   return;
     }
+
     Desktop *desk = start->desktop;
+    Client *sel = desk->sel;
+
     detachfocus(after);
     __attach_after(start, after, fnext, fprev, desk->focus, desk->flast);
+
+    desk->sel = sel;
 }
 
 void
@@ -197,10 +204,12 @@ attachfocusbefore(Client *start, Client *after)
     }
 
     Desktop *desk = start->desktop;
+    Client *sel = desk->sel;
+
     detachfocus(after);
     __attach_before(start, after, fnext, fprev, desk->focus, desk->flast, attachfocus);
-    /* block 'unused' variable warnings */
-    (void)desk;
+
+    desk->sel = sel;
 }
 
 void
@@ -212,18 +221,10 @@ detach(Client *c)
 void
 detachcompletely(Client *c)
 {
-    Desktop *desk = c->desktop;
-
-    if(desk)
+    /* no ASSERT since this might happen and its a no op otherwise (dont want aborting on random debug builds) */
+    if(!c->desktop)
     {
-        if(desk->sel == c)
-        {   desk->sel = NULL;
-        }
-    }
-    else
-    {
-        /* no assert since this is a bug but its a no-op */
-        DebugWarn("FIXME: Client has no desktop.");
+        DebugWarn("FIXME: Client has no desktop");
         return;
     }
 
@@ -252,11 +253,8 @@ detachfocus(Client *c)
 
     Desktop *desk = c->desktop;
 
-    /* this just updates desktop->sel */
     if (c == desk->sel)
-    {
-        for(c = startfocus(desk); c && !CANFOCUS(c); c = nextfocus(c));
-        desk->sel = c;
+    {   desk->sel = NULL;
     }
 }
 
@@ -395,6 +393,23 @@ Desktop *
 prevdesktop(Desktop *desk)
 {
     return desk ? desk->prev : desk;
+}
+
+void
+raisefocus(Client *c)
+{
+    Desktop *desk = c->desktop;
+
+    if(ISOVERRIDEREDIRECT(c) || desk->focus == c)
+    {   return;
+    }
+
+    Client *sel = desk->sel;
+
+    detachfocus(c);
+    attachfocus(c);
+
+    desk->sel = sel;
 }
 
 void

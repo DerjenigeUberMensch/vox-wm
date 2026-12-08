@@ -19,7 +19,7 @@ struct Monitor;
 struct Desktop
 {
     int16_t num;                /* The Desktop Number           */
-    
+
     uint8_t layout;             /* The Layout Index             */
     uint8_t olayout;            /* The Previous Layout Index    */
 
@@ -38,7 +38,7 @@ struct Desktop
 };
 
 struct Layout
-{   
+{
     void (*arrange)(Desktop *);
 };
 
@@ -62,7 +62,7 @@ void NonNull attachstack(Client *c);
 /* Adds Client to previous rendering stack order.
  */
 void NonNull attachrestack(Client *c);
-/* Adds Client to focus linked list. 
+/* Adds Client to focus linked list.
  */
 void NonNull attachfocus(Client *c);
 /* Adds Client to focus linked list after specified "start" Client */
@@ -82,9 +82,6 @@ void detachstack(Client *c);
 /* Removes Client from previous restack order. (rstack);
  */
 void detachrestack(Client *c);
-/* Removes Client from desktop focus order.
-*/
-void detachfocus(Client *c);
 /* Frees desktop and allocated desktop properties.
 */
 void NonNull cleanupdesktop(Desktop *desk);
@@ -102,7 +99,7 @@ void NonNull floating(Desktop *desk);
  */
 void NonNull grid(Desktop *desk);
 /* Sets the "monocle" layout for the specified desktop.
- * monocle -> Windows are maximized to the screen avaible area, 
+ * monocle -> Windows are maximized to the screen avaible area,
  * while floating windows are always raised above all others.
  */
 void NonNull monocle(Desktop *desk);
@@ -111,11 +108,13 @@ void NonNull monocle(Desktop *desk);
  * RETURN: NULL on Failure.
  */
 Desktop *FuncNullable nextdesktop(Desktop *desktop);
-/* Returns the previous desktop avaible. 
+/* Returns the previous desktop avaible.
  * RETURN: Desktop * on Success.
  * RETURN: NULL on Failure.
  */
 Desktop *FuncNullable prevdesktop(Desktop *desk);
+/* Raises a client to the top of the stack */
+void NonNull raisefocus(Client *c);
 /* Reorders(restacks) clients in current desk->stack */
 void NonNull restack(Desktop *desk);
 /* Restacks a specific client in the desktop's stack.

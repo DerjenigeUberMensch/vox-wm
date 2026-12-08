@@ -99,6 +99,8 @@ WM
     XCBWindow root;                 /* The root window      */
     XCBWindow wmcheckwin;           /* window manager check */
 
+    XCBTimestamp lastservertime;    /* Last server time     */
+
     XCBDisplay *dpy;                /* The current display  */
     Monitor *selmon;                /* Selected Monitor     */
     Monitor *mons;                  /* Monitors             */
