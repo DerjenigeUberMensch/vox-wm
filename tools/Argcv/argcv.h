@@ -40,5 +40,15 @@ int ArgcvInitialize(ArgOpt *opt_return, char *option, size_t option_length, bool
  */
 int ArgcvParseArgs(int argc, char **argv, ArgOpt *opts, size_t opt_length, int *end_of_options_return);
 
+/* Generates a NULL terminated array of strings from the given command string.
+ *
+ * NOTE: The returned array must be freed by the caller.
+ * NOTE: The returned array is one contigous block of memory and SHOULD NOT be freed individually.
+ *
+ * RETURN: char ** on Success.
+ * RETURN: NULL on Failure.
+ */
+char **ArgcvMakeStrArgs(const char *cmd);
+
 
 #endif

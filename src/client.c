@@ -641,7 +641,6 @@ void
 focus(Client *c)
 {
     c = focusrealize(c);
-
     /* DO NOT PUT above C because selmon may change and desk may change */
     Monitor *selmon = _wm.selmon;
     Desktop *desk = selmon->desksel;
@@ -667,7 +666,6 @@ focus(Client *c)
     }
 
     desk->sel = c;
-
     /* Debug("Attempted to Focus: [%d]", c ? c->win : 0); */
 }
 
@@ -703,8 +701,7 @@ focusrealize(Client *c)
             setdesktopsel(_wm.selmon, c->desktop);
         }
 
-        detachfocus(c);
-        attachfocus(c);
+        raisefocus(c);
     }
 
     /* Used for focus debugging irrelavent otherwise, currently commented for that reason */

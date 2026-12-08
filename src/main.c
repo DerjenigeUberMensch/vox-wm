@@ -791,9 +791,7 @@ restorestacksession(Desktop *desk, char *buff, uint16_t len)
             {   Debug0("Could not find client in stack...");
             }
             if((c = wintoclient(focus)))
-            {
-                detachfocus(c);
-                attachfocus(c);
+            {   raisefocus(c);
             }
             if((c = wintoclient(stack)))
             {
@@ -1315,6 +1313,7 @@ setupwm(void)
     _wm.sw = XCBDisplayWidth(_wm.dpy, _wm.screen);
     _wm.sh = XCBDisplayHeight(_wm.dpy, _wm.screen);
     _wm.root = XCBRootWindow(_wm.dpy, _wm.screen);
+    _wm.lastservertime = XCB_CURRENT_TIME;
     /* Most java apps require this see:
      * https://wiki.archlinux.org/title/Java#Impersonate_another_window_manager
      * https://wiki.archlinux.org/title/Java#Gray_window,_applications_not_resizing_with_WM,_menus_immediately_closing
@@ -1352,7 +1351,6 @@ setupwm(void)
 
     XCBChangeProperty(_wm.dpy, _wm.root, netatom[NetClientList], XCB_ATOM_WINDOW, 32, XCBPropModeReplace, &unused, 0);
     XCBChangeProperty(_wm.dpy, _wm.root, netatom[NetClientListStacking], XCB_ATOM_WINDOW, 32, XCBPropModeReplace, &unused, 0);
-
 
     WMPollAddFD(XCBDisplayNumber(_wm.dpy), POLLIN, eventhandlercallback, (Generic){0});
 }
