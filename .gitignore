@@ -1,18 +1,61 @@
+# vscode
+.vscode/
+
 # Ignore binaries
 bin/
 build/
 Release/
+
+# logs
+*.log
+*.tmp
+*.temp
+*.bak
+*.old
+*.orig
+*.rej
+nohup.out
 
 # Sometimes build leaves this
 *_time
 *.release_time
 *.debug_time
 
-nohup.out
+# Compiled objects and libraries
+*.o
+*.obj
+*.a
+*.so
+*.so.*
+*.lo
+*.la
+*.out
+*.d
+*.gch
+*.pch
+
+# coredumps
+core
+core.[0-9]*
+*.core
+*.dump
+vgcore.*
+
+# valgrind
+valgrind.out.*
+callgrind.out.*
+cachegrind.out.*
+massif.out.*
+gmon.out
+perf.data
+perf.data.old
+perf.data.*
+*.profraw
+*.profdata
 
 
 # Clang leftovers
 .cache/
 *.plist
-# Syntax support (clang)
 compile_commands.json
+.clangd/
