@@ -25,7 +25,6 @@ enum PropertyType
     PropIcon,
     PropMotifHints,
     PropManage,
-    PropUnmanage,
 
     /* Net State Setters */
     PropSetWtype,
@@ -63,7 +62,7 @@ union PropArg
     uint64_t ul[1];
 };
 
-struct  
+struct
 GetPropCookie
 {
     XCBWindow win;
@@ -76,31 +75,31 @@ GetPropCookie
 
 XCBCookie NonNull
 PropGetInvalidCookie(
-        XCBDisplay *display, 
+        XCBDisplay *display,
         XCBWindow win
         );
 
 XCBCookie NonNull
 PropGetTransientCookie(
-        XCBDisplay *display, 
+        XCBDisplay *display,
         XCBWindow window
         );
 
 XCBCookie NonNull
 PropGetWindowStateCookie(
-        XCBDisplay *display, 
+        XCBDisplay *display,
         XCBWindow window
         );
 
 XCBCookie NonNull
 PropGetWindowTypeCookie(
-        XCBDisplay *display, 
+        XCBDisplay *display,
         XCBWindow window
         );
 
 XCBCookie NonNull
 PropGetSizeHintsCookie(
-        XCBDisplay *display, 
+        XCBDisplay *display,
         XCBWindow window
         );
 
@@ -112,187 +111,187 @@ PropGetWMStateCookie(
 
 XCBCookie NonNull
 PropGetWMHintsCookie(
-        XCBDisplay *display, 
+        XCBDisplay *display,
         XCBWindow window
         );
 
 XCBCookie NonNull
 PropGetWMClassCookie(
-        XCBDisplay *display, 
+        XCBDisplay *display,
         XCBWindow window
         );
 
 XCBCookie NonNull
 PropGetWMProtocolCookie(
-        XCBDisplay *display, 
+        XCBDisplay *display,
         XCBWindow window
         );
 
 XCBCookie NonNull
 PropGetStrutCookie(
-        XCBDisplay *display, 
+        XCBDisplay *display,
         XCBWindow window
         );
 
 XCBCookie NonNull
 PropGetStrutpCookie(
-        XCBDisplay *display, 
+        XCBDisplay *display,
         XCBWindow window
         );
 
 XCBCookie NonNull
 PropGetNetWMNameCookie(
-        XCBDisplay *display, 
+        XCBDisplay *display,
         XCBWindow window
         );
 
 XCBCookie NonNull
 PropGetWMNameCookie(
-        XCBDisplay *display, 
+        XCBDisplay *display,
         XCBWindow window
         );
 
 XCBCookie NonNull
 PropGetPidCookie(
-        XCBDisplay *display, 
+        XCBDisplay *display,
         XCBWindow window
         );
 
 XCBCookie NonNull
 PropGetIconCookie(
-        XCBDisplay *display, 
+        XCBDisplay *display,
         XCBWindow window
         );
 
 XCBCookie NonNull
 PropGetMotifHintsCookie(
-        XCBDisplay *display, 
+        XCBDisplay *display,
         XCBWindow window
         );
 
 void NonNullAll
 PropUpdateInvalid(
-        XCBDisplay *display, 
+        XCBDisplay *display,
         GetPropCookie *cookie
         );
 
 void NonNullAll
 PropUpdateTrans(
-        XCBDisplay *display, 
+        XCBDisplay *display,
         GetPropCookie *cookie
         );
 
 void NonNullAll
 PropUpdateWindowState(
-        XCBDisplay *display, 
+        XCBDisplay *display,
         GetPropCookie *cookie
         );
 
 void NonNullAll
 PropUpdateWindowType(
-        XCBDisplay *display, 
+        XCBDisplay *display,
         GetPropCookie *cookie
         );
 
 void NonNullAll
 PropUpdateSizeHints(
-        XCBDisplay *display, 
+        XCBDisplay *display,
         GetPropCookie *cookie
         );
 
 void NonNullAll
 PropUpdateWMHints(
-        XCBDisplay *display, 
+        XCBDisplay *display,
         GetPropCookie *cookie
         );
 
 void NonNullAll
 PropUpdateWMClass(
-        XCBDisplay *display, 
+        XCBDisplay *display,
         GetPropCookie *cookie
         );
 
 void NonNullAll
 PropUpdateWMProtocol(
-        XCBDisplay *display, 
+        XCBDisplay *display,
         GetPropCookie *cookie
         );
 
 void NonNullAll
 PropUpdateStrut(
-        XCBDisplay *display, 
+        XCBDisplay *display,
         GetPropCookie *cookie
         );
 
 void NonNullAll
 PropUpdateStrutP(
-        XCBDisplay *display, 
+        XCBDisplay *display,
         GetPropCookie *cookie
         );
 
 void NonNullAll
 PropUpdateNetWMName(
-        XCBDisplay *display, 
+        XCBDisplay *display,
         GetPropCookie *cookie
         );
 
 void NonNullAll
 PropUpdateWMName(
-        XCBDisplay *display, 
+        XCBDisplay *display,
         GetPropCookie *cookie
         );
 
 void NonNullAll
 PropUpdatePid(
-        XCBDisplay *display, 
+        XCBDisplay *display,
         GetPropCookie *cookie
         );
 
 void NonNullAll
 PropUpdateIcon(
-        XCBDisplay *display, 
+        XCBDisplay *display,
         GetPropCookie *cookie
         );
 
 void NonNullAll
 PropUpdateMotifHints(
-       XCBDisplay *display, 
+       XCBDisplay *display,
        GetPropCookie *cookie
        );
 
 void NonNullAll
 PropUpdateManage(
-        XCBDisplay *display, 
+        XCBDisplay *display,
         GetPropCookie *cookie
         );
 
 void NonNullAll
 PropUpdateUnmanage(
-        XCBDisplay *display, 
+        XCBDisplay *display,
         GetPropCookie *cookie
         );
 
 void NonNullAll
 PropUpdateSetWType(
-        XCBDisplay *display, 
+        XCBDisplay *display,
         GetPropCookie *cookie
         );
 
 void NonNullAll
 PropUpdateUnsetWType(
-        XCBDisplay *display, 
+        XCBDisplay *display,
         GetPropCookie *cookie
         );
 
 void NonNullAll
 PropUpdateSetWState(
-        XCBDisplay *display, 
+        XCBDisplay *display,
         GetPropCookie *cookie
         );
 
 void NonNullAll
 PropUpdateUnsetWState(
-        XCBDisplay *display, 
+        XCBDisplay *display,
         GetPropCookie *cookie
         );
 
