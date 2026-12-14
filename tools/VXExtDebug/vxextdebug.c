@@ -29,9 +29,8 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include <time.h>
-#include <pthread.h>
 #include <string.h>
-
+#include <errno.h>
 
 #define RESET_ALL     "\x1b[0m"
 #define COLOR_RESET   "\x1b[39m"
@@ -43,67 +42,28 @@
 #define COLOR_MAGENTA "\x1b[35m"
 
 static struct winsize vxext_w = {0};
-static pthread_mutex_t vxext_lock = PTHREAD_MUTEX_INITIALIZER;
-static pthread_once_t vxext_init = PTHREAD_ONCE_INIT;
 static int vxext_no_winsize = 0;
-
-static void
-vxextdebug_lock(void)
-{   pthread_mutex_lock(&vxext_lock);
-}
-
-static void
-vxextdebug_unlock(void)
-{   pthread_mutex_unlock(&vxext_lock);
-}
-
-static void
-vxextdebuginit_impl(void)
-{
-    int status;
-
-    status = ioctl(STDOUT_FILENO, TIOCGWINSZ, &vxext_w);
-
-    if(status == -1)
-    {   vxext_no_winsize = 1;
-    }
-}
 
 static void
 vxextdebuginit(void)
 {
-    static volatile int intialized = 0;
-    int status;
+    static int intialized = 0;
 
     if(intialized)
     {   return;
     }
 
-    vxextdebug_lock();
-
-    if(intialized)
-    {   
-        vxextdebug_unlock();       
-        return;
-    }
-
-    status = pthread_once(&vxext_init, vxextdebuginit_impl);
-
-    /* fallback if the world explodes */
-    if(status != 0)
-    {   vxextdebuginit_impl();
-    }
+    vxext_no_winsize = ioctl(STDERR_FILENO, TIOCGWINSZ, &vxext_w) == -1;
 
     intialized = 1;
-    vxextdebug_unlock();
 }
 
 void
 vxextdebug(enum VXMExtDebugType type, const char *file, const int line, const char *func, const char *fmt, ...)
 {
-    static int log_count = 0;
+    static unsigned int log_count = 0;
 
-    vxextdebuginit();
+    const int preverrno = errno;
 
     time_t t = time(NULL);
     struct tm tm = {0};
@@ -112,21 +72,39 @@ vxextdebug(enum VXMExtDebugType type, const char *file, const int line, const ch
     {   memset(&tm, 0, sizeof(tm));
     }
 
+    const int is_tty = isatty(STDERR_FILENO);
+
     const char* typestr;
     const char* color;
     const char* colormsg;
+    const char *color_reset = is_tty ? COLOR_RESET : "";
 
-    switch(type) 
+    switch(type)
     {
         case VXMExtDebugINFO:     typestr = "INFO ";    color = COLOR_GREEN;   colormsg = "";           break;
         case VXMExtDebugDEBUG:    typestr = "DEBUG";    color = COLOR_BLUE;    colormsg = "";           break;
         case VXMExtDebugWARN:     typestr = "WARN ";    color = COLOR_YELLOW;  colormsg = COLOR_YELLOW; break;
-        case VXMExtDebugERROR:    typestr = "ERROR";    color = COLOR_RED;     colormsg = COLOR_RED;    break; 
+        case VXMExtDebugERROR:    typestr = "ERROR";    color = COLOR_RED;     colormsg = COLOR_RED;    break;
         case VXMExtDebugCRITICAL: typestr = "CRIT ";    color = COLOR_RED;     colormsg = COLOR_RED;    break;
         default:                  typestr = "(\?\?\?)"; color = COLOR_MAGENTA; colormsg = "";           break;
     }
 
-    enum LogCols 
+    if(!is_tty)
+    {
+        color = "";
+        colormsg = "";
+    }
+
+    enum { MSG_SIZE_MAX = 1024 };
+
+    char msg[MSG_SIZE_MAX] = {0};
+
+    va_list args;
+    va_start(args, fmt);
+    vsnprintf(msg, sizeof(msg), fmt, args);
+    va_end(args);
+
+    enum LogCols
     {
         TIME_W = 8,
         TYPE_W = 8,
@@ -137,6 +115,10 @@ vxextdebug(enum VXMExtDebugType type, const char *file, const int line, const ch
         FALLBACK_EVENT_W = 40,
         PADDING = 5
     };
+
+    flockfile(stderr);
+
+    vxextdebuginit();
 
     int event_indent = TIME_W + TYPE_W + FILE_W + LINE_W + FUNC_W + PADDING;
     int event_w;
@@ -152,28 +134,9 @@ vxextdebug(enum VXMExtDebugType type, const char *file, const int line, const ch
     {   event_w = MIN_EVENT_W;
     }
 
-    enum { MSG_SIZE_MAX = 1024 };
-
-    char msg[MSG_SIZE_MAX] = {0};
-
-    va_list args;
-    va_start(args, fmt);
-    vsnprintf(msg, sizeof(msg), fmt, args);
-    va_end(args);
-
-    vxextdebug_lock();
-
-    if(!isatty(STDERR_FILENO))
-    {     
-        color = "";
-        colormsg = "";
-    }
-
-    ++log_count;
-
-    if (!vxext_no_winsize && vxext_w.ws_row > 2 && log_count % (vxext_w.ws_row - 2) == 1) 
+    if (!vxext_no_winsize && vxext_w.ws_row > 2 && log_count % (vxext_w.ws_row - 2) == 0)
     {
-        fprintf(stderr, 
+        fprintf(stderr,
                 "%-*s "
                 "%-*s "
                 "%-*s "
@@ -189,15 +152,17 @@ vxextdebug(enum VXMExtDebugType type, const char *file, const int line, const ch
                 );
     }
 
-    fprintf(stderr, 
+    ++log_count;
+
+    fprintf(stderr,
                     "%02d:%02d:%02d "
-                    "%s %s %s "
+                    "%s%-*s%s"
                     "%-*s "
                     "%-*d "
                     "%-*s "
                     "%s",
             tm.tm_hour, tm.tm_min, tm.tm_sec,
-            color, typestr, isatty(STDERR_FILENO) ? COLOR_RESET : "",
+            color, TYPE_W, typestr, color_reset,
             FILE_W, file,
             LINE_W, line,
             FUNC_W, func,
@@ -225,7 +190,7 @@ vxextdebug(enum VXMExtDebugType type, const char *file, const int line, const ch
                 "%.*s%s\n",
                 (int)n,
                 msg + pos,
-                isatty(STDERR_FILENO) ? RESET_ALL : "");
+                color_reset);
 
         pos += n;
     }
@@ -234,10 +199,14 @@ vxextdebug(enum VXMExtDebugType type, const char *file, const int line, const ch
      * Make sure an empty message still produces a line.
      */
     if (msg_len == 0)
-    {   fprintf(stderr, "%s\n", isatty(STDERR_FILENO) ? RESET_ALL : "");
+    {   fprintf(stderr, "%s\n", color_reset);
     }
 
-    vxextdebug_unlock();
+    fflush(stderr);
+
+    funlockfile(stderr);
+
+    errno = preverrno;
 }
 
 #undef COLOR_RESET
