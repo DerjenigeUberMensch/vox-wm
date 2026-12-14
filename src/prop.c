@@ -1,5 +1,6 @@
 #include <string.h>
 
+#include "XCB-TRL/xcb_trl.h"
 #include "XCB-TRL/xcb_trl_types.h"
 #include "XCB-TRL/xcb_winutil.h"
 #include "client.h"
@@ -49,7 +50,6 @@ __PropHandler__ __prophandler__[PropLAST] =
     [PropIcon] =        { NULL,     PropGetIconCookie,          PropUpdateIcon          },
     [PropMotifHints] =  { NULL,     PropGetMotifHintsCookie,    PropUpdateMotifHints    },
     [PropManage] =      { NULL,     NULL,                       PropUpdateManage        },
-    [PropUnmanage] =    { NULL,     NULL,                       PropUpdateUnmanage      },
 
     /* Net setters */
 
@@ -219,15 +219,31 @@ PropUpdateTrans(
         if(c)
         {
             ctrans = wintoclient(trans);
-            /* move to right desktop */
-            if(ctrans && ctrans->desktop != c->desktop)
-            {   setclientdesktop(c, ctrans->desktop);
-            }
+
             /* set dialog flag(s) */
             if(!ISFLOATING(c))
             {   setfloating(c, 1);
             }
+
             setwtypedialog(c, 1);
+
+            /* move to right desktop */
+            if(ctrans && ctrans->desktop != c->desktop)
+            {
+                Desktop *old = c->desktop;
+                u32 focused = ISFOCUSED(c);
+
+                setclientdesktop(c, ctrans->desktop);
+                showhide(c);
+
+                if(focused)
+                {   focus(c);
+                }
+
+                arrange(old);
+                arrange(c->desktop);
+                XCBFlush(_wm.dpy);
+            }
         }
         UNLOCK_WM();
     }
@@ -627,9 +643,9 @@ PropUpdateManage(
             if(CANFOCUS(c))
             {   cf = focusrealize(c);
             }
+
             arrange(c->desktop);
         }
-
     }
 
     XCBMapWindow(_wm.dpy, win);
@@ -641,38 +657,6 @@ PropUpdateManage(
     XCBFlush(_wm.dpy);
     UNLOCK_WM();
     managecleanup(replies);
-}
-
-void
-PropUpdateUnmanage(
-        XCBDisplay *display,
-        GetPropCookie *cookie
-        )
-{
-    XCBWindow win = cookie->win;
-    Client *c;
-    Desktop *desk;
-    (void)display;
-    (void)cookie->cookie;
-    LOCK_WM();
-
-    c = wintoclient(win);
-    if(c)
-    {
-        desk = c->desktop;
-        unmanage(c, 0);
-        /* make sure no dangling pointers */
-        c = NULL;
-        if(desk->mon->desksel == desk)
-        {
-            c = focusrealize(NULL);
-            arrange(desk);
-        }
-        focus(c);
-        XCBFlush(_wm.dpy);
-    }
-
-    UNLOCK_WM();
 }
 
 void

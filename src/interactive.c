@@ -219,7 +219,7 @@ DragWindow(XCBWindow window, XCBButton button)
         /* soemtimes clients are below other sif they spwaned in later */
         /* TODO: This is a quick fix, and prob should just reowkr restack but wahtrever */
         if(moncount() > 1)
-        {   restackc(c->desktop, 1);
+        {   restackc(c->desktop, ASSERT(1));
         }
     }
     /* non managed clients cant possible always be in view so raise it */
@@ -309,10 +309,10 @@ DragWindowHandler(XCBEvent *event, Arg arg)
 
             c = wintoclient(drag->window);
 
-            if(c && (unlikely(drag->oldw != c->w || drag->oldh != c->h)))
+            if(c && (unlikely(drag->oldw != WIDTH(c) || drag->oldh != HEIGHT(c))))
             {
-                drag->oldw = c->w;
-                drag->oldh = c->h;
+                drag->oldw = WIDTH(c);
+                drag->oldh = HEIGHT(c);
 
                 /* winit... alacrity... rust... */
                 DebugWarn("\"%s\" [%d] changed its sized while dragging ",
@@ -347,7 +347,22 @@ DragWindowHandler(XCBEvent *event, Arg arg)
             }
 
             if(c)
-            {   resizemove(c, drag->nx, drag->ny, 1);
+            {
+                resizemove(c, drag->nx, drag->ny, 1);
+
+                m = recttomon(c->x, c->y, c->w, c->h);
+
+                if(m && m != c->desktop->mon)
+                {
+                    Desktop *prevdesk = c->desktop;
+
+                    setclientdesktop(c, m->desksel);
+
+                    focus(c);
+
+                    arrange(prevdesk);
+                    arrange(c->desktop);
+                }
             }
             else
             {   XCBMoveWindow(_wm.dpy, drag->window, drag->nx, drag->ny);
@@ -853,7 +868,7 @@ ResizeWindow(XCBWindow window, XCBButton button, bool alt_mode)
         /* soemtimes clients are below other sif they spwaned in later */
         /* TODO: This is a quick fix, and prob should just reowkr restack but wahtrever */
         if(moncount() > 1)
-        {   restackc(c->desktop, 1);
+        {   restackc(c->desktop, ASSERT(1));
         }
     }
     /* non managed clients cant possible always be in view so raise it */

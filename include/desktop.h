@@ -117,9 +117,11 @@ Desktop *FuncNullable prevdesktop(Desktop *desk);
 void NonNull raisefocus(Client *c);
 /* Reorders(restacks) clients in current desk->stack */
 void NonNull restack(Desktop *desk);
-/* Restacks a specific client in the desktop's stack.
+/* Restacks a specific desktop.
  * If force is 1, the client will be restacked regardless of its current position.
  * If force is 0, the client will only be restacked if it is not already in the correct position.
+ *
+ * NOTE: using a value of force = 0 is UNSAFE and is a implementation detail
  */
 void NonNull restackc(Desktop *desk, uint8_t force);
 /* "Restacks" clients on from linked list no effect unless restack called*/

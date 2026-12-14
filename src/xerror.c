@@ -1,8 +1,9 @@
 #include <stdlib.h>
 
-#include "GArray/garray.h"
 
 #include "main.h"
+#include "khash.h"
+
 #include "xerror.h"
 
 /* 120s default */
@@ -10,17 +11,12 @@ const u64 TTL_MILLISECONDS = 120 * 1000;
 
 enum { MAX_SKIP_IDS = 256 };
 
-GArray skip_ids;
-bool initialized = false;
-pthread_mutex_t xerror_mutex;
+/* KHASH_MAP_INIT_INT does not sparse keys for some reason? Which makes performance abysmal for X resource ID's */
+KHASH_INIT(__KHASH__SKIP_IDS__, khint32_t, u64, 1, kh_int_hash_func2, kh_int_hash_equal)
 
-typedef struct SkipIDStruct SkipIDStruct;
-
-struct SkipIDStruct
-{
-    XCBWindow id;
-    u64 expires_at_ms;
-};
+static khash_t(__KHASH__SKIP_IDS__) *_hashed_skip_ids = NULL;
+static int initialized = 0;
+static pthread_mutex_t xerror_mutex;
 
 static int
 LOCK_XERROR(void)
@@ -57,55 +53,54 @@ GET_TIME_MS(u64 *now)
     return true;
 }
 
-static void 
-PURGE_EXPIRED_SKIP_IDS(void)
+static void
+PURGE_EXPIRED_SKIP_IDS(u64 now)
 {
     if(!initialized)
     {   return;
     }
 
-    u64 now;
+    khint_t k;
 
-    if(!GET_TIME_MS(&now))
-    {   return;
-    }
-
-    garray_i i;
-
-    for(i = GArrayStart(&skip_ids); i < GArrayEnd(&skip_ids); ++i)
+    for(k = kh_begin(_hashed_skip_ids); k != kh_end(_hashed_skip_ids); ++k)
     {
-        SkipIDStruct *skipd = GArrayAt(&skip_ids, i);
-
-        if(ASSERT(skipd))
-        {
-            if(skipd->id != XCBNone && now >= skipd->expires_at_ms)
-            {   skipd->id = XCBNone;
-            }
+        if(kh_exist(_hashed_skip_ids, k) && now >= kh_value(_hashed_skip_ids, k))
+        {   kh_del(__KHASH__SKIP_IDS__, _hashed_skip_ids, k);
         }
     }
+
 }
 
-static bool 
+static bool
 IN_SKIP_IDS(XCBWindow resource)
 {
     if(!initialized || resource == XCBNone)
     {   return false;
     }
 
-    PURGE_EXPIRED_SKIP_IDS();
+    bool ret = false;
 
-    garray_i i;
+    LOCK_XERROR();
 
-    for(i = GArrayStart(&skip_ids);i < GArrayEnd(&skip_ids); ++i)
-    {
-        SkipIDStruct *skipd = GArrayAt(&skip_ids, i);
+    khint_t k = kh_get(__KHASH__SKIP_IDS__, _hashed_skip_ids, resource);
 
-        if(ASSERT(skipd) && skipd->id == resource)
-        {   return true;
-        }
+    if(k == kh_end(_hashed_skip_ids))
+    {   goto UNLOCK;
     }
 
-    return false;
+    u64 now;
+
+    if(GET_TIME_MS(&now) && now >= kh_value(_hashed_skip_ids, k))
+    {
+        kh_del(__KHASH__SKIP_IDS__, _hashed_skip_ids, k);
+        goto UNLOCK;
+    }
+
+    ret = true;
+
+UNLOCK:
+    UNLOCK_XERROR();
+    return ret;
 }
 
 void
@@ -117,22 +112,25 @@ INIT_XERROR(void)
 
     XCBSetErrorHandler(xerror);
 
-    int status;
+    _hashed_skip_ids = kh_init(__KHASH__SKIP_IDS__);
 
-    status = GArrayCreateFilled(&skip_ids, sizeof(SkipIDStruct), MAX_SKIP_IDS);
-
-    if(status != EXIT_SUCCESS)
-    {   
-        DebugWarn("Failed to intialized XERROR skip id handler");
+    if(!_hashed_skip_ids)
+    {
+        DebugWarn("Failed to initialize hashed skip IDs");
         return;
     }
+
+    int status;
 
     status = pthread_mutex_init(&xerror_mutex, NULL);
 
     if(status)
     {
         DebugWarn("Failed to initialize XERROR mutex");
-        GArrayWipe(&skip_ids);
+
+        kh_destroy(__KHASH__SKIP_IDS__, _hashed_skip_ids);
+        _hashed_skip_ids = NULL;
+
         return;
     }
 
@@ -146,7 +144,10 @@ DESTROY_XERROR(void)
     {   return;
     }
 
-    GArrayWipe(&skip_ids);
+    kh_destroy(__KHASH__SKIP_IDS__, _hashed_skip_ids);
+
+    _hashed_skip_ids = NULL;
+
     pthread_mutex_destroy(&xerror_mutex);
 
     initialized = false;
@@ -161,55 +162,47 @@ XERROR_ADD_SKIP_ID(XCBWindow id)
 
     LOCK_XERROR();
 
-    PURGE_EXPIRED_SKIP_IDS();
-
     u64 now;
 
     if(!GET_TIME_MS(&now))
-    {   
+    {
         DebugWarn("Failed to get MONOTONIC time for skip ID's ignoring...");
         goto UNLOCK;
     }
 
     u64 expiration = now + TTL_MILLISECONDS;
 
-    SkipIDStruct *free_slot = NULL;
+    khint_t k = kh_get(__KHASH__SKIP_IDS__, _hashed_skip_ids, id);
 
-    garray_i i;
-
-    for(i = GArrayStart(&skip_ids); i < GArrayEnd(&skip_ids); ++i)
+    if(k != kh_end(_hashed_skip_ids))
     {
-        SkipIDStruct *skipd = GArrayAt(&skip_ids, i);
+        kh_value(_hashed_skip_ids, k) = expiration;
+        goto UNLOCK;
+    }
 
-        if(ASSERT(skipd))
+    if(kh_size(_hashed_skip_ids) >= MAX_SKIP_IDS)
+    {
+        PURGE_EXPIRED_SKIP_IDS(now);
+
+        if(kh_size(_hashed_skip_ids) >= MAX_SKIP_IDS)
         {
-            if(skipd->id == id)
-            {
-                skipd->expires_at_ms = expiration;
-                goto UNLOCK;
-            }
-
-            if(skipd->id == XCBNone && !free_slot)
-            {   free_slot = skipd;
-            }
+            DebugWarn("Skip ID array is full");
+            goto UNLOCK;
         }
     }
 
-    SkipIDStruct newskipd = { .id = id, .expires_at_ms = expiration };
+    int err;
 
-    if(free_slot)
+    k = kh_put(__KHASH__SKIP_IDS__, _hashed_skip_ids, id, &err);
+
+    if(err < 0)
     {
-        *free_slot = newskipd;
+        DebugWarn("Failed to add skip ID to hash table");
         goto UNLOCK;
     }
 
-    if(GArrayEnd(&skip_ids) - GArrayStart(&skip_ids) >= MAX_SKIP_IDS)
-    {
-        DebugWarn("Skip ID array is full");
-        goto UNLOCK;
-    }
+    kh_value(_hashed_skip_ids, k) = expiration;
 
-    GArrayPushBack(&skip_ids, &newskipd);
 UNLOCK:
     UNLOCK_XERROR();
 }
@@ -219,18 +212,8 @@ xerror(XCBDisplay *display, XCBGenericError *err)
 {
     if(likely(err))
     {
-        bool skip = false;
-
-        LOCK_XERROR();
-
-        skip = IN_SKIP_IDS(err->resource_id);
-
-        UNLOCK_XERROR();
-
-        if(skip)
-        {
-            DebugLog("Skipped XError for resource ID: %d", err->resource_id);
-            return;
+        if(IN_SKIP_IDS(err->resource_id))
+        {   return;
         }
 
         char *major_code = XCBGetErrorMajorCodeText(err->major_code);
@@ -240,10 +223,10 @@ xerror(XCBDisplay *display, XCBGenericError *err)
                 "%s "
                 "%s "
                 "%s, "
-                "(%d|%d)\n", 
-                major_code ? major_code : "NULL", 
+                "(%d|%d)\n",
+                major_code ? major_code : "NULL",
                 minor_code ? minor_code : "NULL",
-                error_code ? error_code : "NULL", 
+                error_code ? error_code : "NULL",
                 err->major_code, err->error_code
                 );
 #if NDEBUG
@@ -251,8 +234,8 @@ xerror(XCBDisplay *display, XCBGenericError *err)
               "sequence: [%d], response_type: [%d], resource_id: [%d]\n"
               "full_sequence: [%d]\n"
               ,
-           err->error_code, err->major_code, err->minor_code, 
-           err->sequence, err->response_type, err->resource_id, 
+           err->error_code, err->major_code, err->minor_code,
+           err->sequence, err->response_type, err->resource_id,
            err->full_sequence);
         XCBCookie id;
         id.sequence = err->sequence;

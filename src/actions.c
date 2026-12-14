@@ -568,6 +568,22 @@ ActionMaximizeWindowHorizontal(Client *c)
 }
 
 void
+ActionSendToDesktop(Client *c, Desktop *desk, bool unstick)
+{
+    if(!c || !desk)
+    {   return;
+    }
+
+    setclientdesktop(c, desk);
+
+    if(ISSTICKY(c))
+    {   setsticky(c, 0);
+    }
+
+    XCBFlush(_wm.dpy);
+}
+
+void
 ActionRestart(void)
 {
     restarthard();

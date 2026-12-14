@@ -257,8 +257,13 @@ buttonpress(XCBEvent *event)
 
     u8 sync = 0;
     Monitor *m = NULL;
+
     /* focus monitor if necessary */
-    if ((m = wintomon(eventroot)))
+    /* xrandr may assign multiple montiors to the same root
+     *
+     * TODO: Test out if removing this line matters, techcnailly focus should handle it but a client may exists not
+     */
+    if ((m = recttomon(rootx, rooty, 1, 1)))
     {   setmonsel(m);
     }
 
@@ -385,15 +390,19 @@ motionnotify(XCBEvent *event)
 
     u8 sync = 0;
     static Monitor *mon = NULL;
-    Monitor *m;
+    Monitor *m = recttomon(rootx, rooty, 1, 1);
 
     //Debug("(x: %d, y: %d)", rootx, rooty);
     //Debug("(w: %d, h: %d)", XCBDisplayWidth(_wm.dpy, _wm.screen), XCBDisplayHeight(_wm.dpy, _wm.screen));
-    if((m = recttomon(rootx, rooty, 1, 1)) != mon && mon)
+
+    /* technically this is a dangling pointer but its a quick fix since this helps prevent uncessary arrange requests
+     * (mostly a issue on Xephyr resizes)
+     */
+    if(m && m != mon && m != _wm.selmon)
     {
-        if(m)
-        {   setmonsel(m);
-        }
+        setmonsel(m);
+        /* make sure to also focus the client currently in focus. */
+        focus(NULL);
         sync = 1;
     }
 
@@ -451,20 +460,34 @@ enternotify(XCBEvent *event)
     }
 
     c = wintoclient(target);
-    m = c ? c->desktop->mon : wintomon(target);
 
-    if(m)
-    {   setmonsel(m);
+    if(c)
+    {   m = c->desktop->mon;
     }
-
-    if(USGetSetting(&_cfg, HoverFocus).data8[0])
+    else
     {
-        if(c && c != _wm.selmon->desksel->sel)
-        {   focus(c);
+        /* this line saves a query to the server */
+        if(target == _wm.root)
+        {    m = recttomon(rootx, rooty, 1, 1);
+        }
+        else
+        {   m = wintomon(target);
         }
     }
 
-    sync = 1;
+    u32 hoverfocus = USGetSetting(&_cfg, HoverFocus).data8[0];
+
+    if(c && CANFOCUS(c) && (m != _wm.selmon || !ISFOCUSED(c)) && hoverfocus)
+    {
+        focus(c);
+        sync = 1;
+    }
+    else if(m && m != _wm.selmon)
+    {
+        setmonsel(m);
+        focus(NULL);
+        sync = 1;
+    }
 
     if(sync)
     {   XCBFlush(_wm.dpy);
@@ -527,6 +550,12 @@ focusin(XCBEvent *event)
     const XCBWindow eventwin    = ev->event;
     const u8 mode               = ev->mode;
 
+    if(XCB_EVENT_SENT(event))
+    {
+        DebugWarn("A client attempted to spoof a focusin event, for whatever reason...");
+        return;
+    }
+
     u8 sync = 0;
 
     if(mode != XCB_NOTIFY_MODE_NORMAL)
@@ -537,16 +566,16 @@ focusin(XCBEvent *event)
     {
         /* app changed focus normally (for once) */
         case XCB_NOTIFY_MODE_NORMAL:
-        /* keyboard was ungrabbed check if we need to refocus */
-        case XCB_NOTIFY_MODE_UNGRAB:
-            break;
-        /* the application grabbed the keyboard for input but did not steal focus, (popup windwos or something) */
-        case XCB_NOTIFY_MODE_GRAB:
             /* The actual focus changed while the keyboard was grabbed.
-             * Allow the application to finish its temporary grab before
-             * attempting to restore focus.
+             * Deny the new focus because users might be confused on why their
+             * app suddenly doesnt have keyboard input
              */
         case XCB_NOTIFY_MODE_WHILE_GRABBED:
+            break;
+        /* keyboard was ungrabbed, ignore because X should be focused correctly probably */
+        case XCB_NOTIFY_MODE_UNGRAB:
+        /* the application grabbed the keyboard for input but did not steal focus, (popup windwos or something) */
+        case XCB_NOTIFY_MODE_GRAB:
             return;
         default:
             DebugWarn("Unknown focus mode: %d", mode);
@@ -555,101 +584,85 @@ focusin(XCBEvent *event)
 
     switch(detail)
     {
-        /* focus went from root to application to a sub window, this should be just ignored... */
-        case XCB_NOTIFY_DETAIL_VIRTUAL:
-        /* another app decided to change focus, to another app but this occured from root I think see aobve */
-        case XCB_NOTIFY_DETAIL_NONLINEAR_VIRTUAL:
         /* if some app grabs keyboard focus, and the pointer moves to another app (and clicks or something),
          * as of now we ignore since we cant really do anything about it,
          * This can also hapen if a window becomes unviewble (race or X imploding)
-         * see issue ??(detail == XCB_NOTIFY_DETAIL_NONLINEAR)
+         * see XCB_NOTIFY_DETAIL_NONLINEAR
          */
         case XCB_NOTIFY_DETAIL_POINTER:
-        /* THIS tehcnically is just hover focus except we dont control it and the XServer just focuses whatever client is currnetly under the mouse */
+        /* THIS tehcnically is just hover focus except we dont control it and the XServer just focuses whatever client is currnetly under the mouse
+         * Keyboard should tehcnicaly be consdiered to be on another window possibly, but this shoudlnt matter that much.
+         */
         case XCB_NOTIFY_DETAIL_POINTER_ROOT:
-            return;
-        /* This means that we lost focus somehow see above 2 on likely explanations */
+        /* This means that we lost focus somehow see POINTER_ROOT and NONLINEAR_VIRTUAL */
         case XCB_NOTIFY_DETAIL_NONE:
-        {
-            if(_wm.selmon && _wm.selmon->desksel)
-            {
-                Client *sel = _wm.selmon->desksel->sel;
-
-                /* make sure the client was unfocused via clicking root window */
-                if(sel && ISFOCUSED(sel))
-                {
-                    setfocus(sel);
-                    sync = 1;
-
-                    DebugLog("Refocused client: [%d]", sel->win);
-                }
-            }
-
-            break;
-        }
+            return;
+        /* focus went from root to application to a sub window, this should be just ignored...
+         * .. but, isnt because we probaly dont manage that sub window and thus need to actually
+         * focus it directly... why.
+         */
+        case XCB_NOTIFY_DETAIL_VIRTUAL:
+        /* another app decided to change focus, to another app but this occured from root I think */
+        case XCB_NOTIFY_DETAIL_NONLINEAR_VIRTUAL:
         /* the app focused one of its inner child windows which basically means its still focused on the app
          * (nothing happened)
          */
         case XCB_NOTIFY_DETAIL_ANCESTOR:
-        /* See above, but basically the app is handling focus between itself and is normally fine (normally) */
+        /* DETAIL_ANCESTOR, but basically the app is handling focus between itself and is normally fine (normally) */
         case XCB_NOTIFY_DETAIL_INFERIOR:
         /* another app decided to change focus, to another app
          * This could mean that its being stolen by another app rightfully, but not guranteed
+         * Since the siblings of the same app could the recepients
          */
         case XCB_NOTIFY_DETAIL_NONLINEAR:
-        {
-            if(_wm.selmon && _wm.selmon->desksel)
-            {
-                Client *csel = _wm.selmon->desksel->sel;
-                Client *cnew = wintoclient(eventwin);
-
-                if(csel && cnew && csel != cnew && ISFOCUSED(csel))
-                {
-                    bool isimportant = ISMODAL(cnew) || ISDIALOG(cnew);
-
-                    if(isimportant)
-                    {
-                        focus(cnew);
-                        DebugLog("Focusing new client: [%d]", eventwin);
-                    }
-                    else
-                    {
-                        setfocus(csel);
-                        DebugWarn("Ignored focusin request for client: [%d]", eventwin);
-                    }
-
-                    sync = 1;
-                }
-            }
             break;
-        }
-
         default:
             DebugWarn("Unknown focus detail: %d", detail);
             return;
     }
 
-    /* keyboard was ungrabbed check if we need to refocus */
-    if(!sync && mode == XCB_NOTIFY_MODE_UNGRAB)
-    {
-        if(_wm.selmon && _wm.selmon->desksel)
-        {
-            Client *sel = _wm.selmon->desksel->sel;
+    Client *cnew = wintoclient(eventwin);
 
-            /* check if the client is entering focus state */
-            if(sel && sel->win != eventwin && wintoclient(eventwin))
-            {
-                /* check if the client wasnt focused for whatever reason */
-                if(ISFOCUSED(sel))
-                {
-                    setfocus(sel);
-                    sync = 1;
-
-                    DebugLog("Refocused client: [%d]", sel->win);
-                }
-            }
-        }
+    /* make sure client is valid */
+    if(!cnew || !ISMAPPED(cnew) || !CANFOCUS(cnew))
+    {   return;
     }
+
+    /* save on requests if we are already there. */
+    if(ISSELECTED(cnew) && ISFOCUSED(cnew))
+    {   return;
+    }
+
+    /* FIXME:L This is from focus() and may change ?IMPORTANT? */
+
+    focusrealize(cnew);
+
+    Desktop *desk = cnew->desktop;
+    Client *csel = desk->sel;
+
+    if(csel && csel != cnew && ISFOCUSED(csel))
+    {   unfocus(csel, 0);
+    }
+
+    if(ISURGENT(cnew))
+    {   seturgent(cnew, 0);
+    }
+
+    desk->sel = cnew;
+
+    grabbuttons(cnew, 1);
+    updatebordercol(cnew);
+
+    XCBChangeProperty(_wm.dpy, _wm.root, netatom[NetActiveWindow],
+                XCB_ATOM_WINDOW, 32, XCBPropModeReplace,
+                &cnew->win, 1
+                );
+
+    setclientnetstate(cnew, netatom[NetWMStateFocused], 1);
+
+    SETFLAG(cnew->ewmhflags, WStateFlagFocused, 1);
+
+    sync = 1;
 
     if(sync)
     {   XCBFlush(_wm.dpy);
@@ -664,9 +677,52 @@ focusout(XCBEvent *event)
     const XCBWindow eventwin     = ev->event;
     const u8 mode                = ev->mode;
 
-    (void)detail;
-    (void)eventwin;
-    (void)mode;
+    if(XCB_EVENT_SENT(event))
+    {
+        DebugWarn("A client attempted to spoof a focusout event, for whatever reason...");
+        return;
+    }
+
+    /* focusout doesnt need to handle non-normal or while-grabbed modes */
+    if(mode != XCB_NOTIFY_MODE_NORMAL && mode != XCB_NOTIFY_MODE_WHILE_GRABBED)
+    {   return;
+    }
+
+    switch(detail)
+    {
+        case XCB_NOTIFY_DETAIL_POINTER:
+        case XCB_NOTIFY_DETAIL_POINTER_ROOT:
+        /* parent lost focus to a child, either another app took it or it went up the chain and this can be ignored */
+        case XCB_NOTIFY_DETAIL_INFERIOR:
+        case XCB_NOTIFY_DETAIL_NONE:
+            return;
+        case XCB_NOTIFY_DETAIL_ANCESTOR:
+        case XCB_NOTIFY_DETAIL_NONLINEAR:
+        case XCB_NOTIFY_DETAIL_VIRTUAL:
+        case XCB_NOTIFY_DETAIL_NONLINEAR_VIRTUAL:
+            break;
+        default:
+            DebugWarn("Unknown focusout detail: %d", detail);
+            return;
+    }
+
+    Client *c = wintoclient(eventwin);
+    XCBWindow empty = XCB_NONE;
+
+    /* ignore if another client already claimed focus */
+    if(!c || !ISFOCUSED(c))
+    {   return;
+    }
+
+    /* Clear out the currently active window if we are still focused on it
+     * BUt dont revert to root.
+     */
+
+    unfocus(c, 0);
+
+    XCBChangeProperty(_wm.dpy, _wm.root, netatom[NetActiveWindow], XCB_ATOM_WINDOW, 32, XCBPropModeReplace, &empty, 1);
+
+    XCBFlush(_wm.dpy);
 }
 
 void
@@ -802,6 +858,7 @@ configurerequest(XCBEvent *event)
         const i16 oldy = c->y;
         const u16 oldw = c->w;
         const u16 oldh = c->h;
+        const u16 oldbw = c->bw;
 
         i32 rx = c->x;
         i32 ry = c->y;
@@ -852,10 +909,10 @@ configurerequest(XCBEvent *event)
         {   ry = y;
         }
         if(mask & XCB_CONFIG_WINDOW_WIDTH)
-        {   rw = w;
+        {   rw = MAX(1, w);
         }
         if(mask & XCB_CONFIG_WINDOW_HEIGHT)
-        {   rh = h;
+        {   rh = MAX(1, h);
         }
         if(mask & XCB_CONFIG_WINDOW_STACK_MODE)
         {
@@ -870,55 +927,64 @@ configurerequest(XCBEvent *event)
             if(mask & XCB_CONFIG_WINDOW_SIBLING)
             {
                 Client *c1 = wintoclient(ev->sibling);
+
+                /* do not make comparsions on self reference or clients on different desktops */
+                if(c1 && (c1 == c || c1->desktop != c->desktop))
+                {   c1 = NULL;
+                }
+
                 switch(stack)
                 {
                     case XCB_STACK_MODE_ABOVE:
                         if(c1)
-                        {   attachfocusbefore(c1, c);
+                        {
+                            attachfocusbefore(c1, c);
+                            restack = 1;
                         }
                         Debug("Raised Client: [%u] above [%u]", c->win, ev->sibling);
                         break;
                     case XCB_STACK_MODE_BELOW:
                         if(c1)
-                        {   attachfocusafter(c1, c);
+                        {
+                            attachfocusafter(c1, c);
+                            restack = 1;
                         }
                         Debug("Lowered Client: [%u] below [%u]", c->win, ev->sibling);
                         break;
                     case XCB_STACK_MODE_TOP_IF:
-                        /* TODO: tehcnically where supposed to check if the client is actually occluded  */
-                        if(c1)
+                        if(c1 && OVERLAPSCLIENT(c, c1) && stackpriority(c, c1))
                         {
-                            if(stackpriority(c, c1))
-                            {   raisefocus(c);
-                            }
+                            raisefocus(c);
+                            restack = 1;
                         }
                         Debug("Raised Client: [%u] above stack from [%u]", c->win, ev->sibling);
                         break;
                     case XCB_STACK_MODE_BOTTOM_IF:
-                        /* TODO: tehcnically where supposed to check if the client is actually occluded  */
-                        if(c1)
+                        if(c1 && OVERLAPSCLIENT(c, c1) && stackpriority(c1, c))
                         {
-                            if(stackpriority(c, c1))
+                            if(c->desktop->flast != c)
                             {
-                                if(c->desktop->flast != c)
-                                {   attachfocusafter(c->desktop->flast, c);
-                                }
+                                attachfocusafter(c->desktop->flast, c);
+                                restack = 1;
                             }
                         }
                         Debug("Lowerd Client: [%u] below stack from [%u]", c->win, ev->sibling);
                         break;
                     case XCB_STACK_MODE_OPPOSITE:
-                        /* TODO: tehcnically where supposed to check if the client is actually occluded  */
-                        if(c1)
+                        if(c1 && OVERLAPSCLIENT(c, c1))
                         {
                             if(stackpriority(c, c1))
                             {
-                                if(c->desktop->flast != c)
-                                {   attachfocusafter(c->desktop->flast, c);
-                                }
+                                raisefocus(c);
+                                restack = 1;
                             }
-                            else
-                            {   raisefocus(c);
+                            else if(stackpriority(c1, c))
+                            {
+                                if(c->desktop->flast != c)
+                                {
+                                    attachfocusafter(c->desktop->flast, c);
+                                    restack = 1;
+                                }
                             }
                         }
                         Debug("Flipped Client: [%u] flipped one to bottom [%u]", c->win, ev->sibling);
@@ -931,21 +997,27 @@ configurerequest(XCBEvent *event)
                 {
                     case XCB_STACK_MODE_ABOVE:
                         raisefocus(c);
+                        restack = 1;
                         Debug("Raised Client: [%u] above stack", c->win);
                         break;
                     case XCB_STACK_MODE_BELOW:
                         if(c->desktop->flast != c)
-                        {   attachfocusafter(c->desktop->flast, c);
+                        {
+                            attachfocusafter(c->desktop->flast, c);
+                            restack = 1;
                         }
                         Debug("Lowered Client: [%u] below stack", c->win);
                         break;
                     case XCB_STACK_MODE_TOP_IF:
                         raisefocus(c);
+                        restack = 1;
                         Debug("Raised Client: [%u] above stack if occluded", c->win);
                         break;
                     case XCB_STACK_MODE_BOTTOM_IF:
                         if(c->desktop->flast != c)
-                        {   attachfocusafter(c->desktop->flast, c);
+                        {
+                            attachfocusafter(c->desktop->flast, c);
+                            restack = 1;
                         }
                         Debug("Lowerd Client: [%u] below stack if occluded", c->win);
                         break;
@@ -956,14 +1028,16 @@ configurerequest(XCBEvent *event)
                         else
                         {   raisefocus(c);
                         }
+                        restack = 1;
                         Debug("Flipped Client: [%u] XORed stack if occluded (Above if so, Below if not)", c->win);
                         break;
                 }
             }
-            restack = 1;
         }
 
-        geom = mask & (XCB_CONFIG_WINDOW_X|XCB_CONFIG_WINDOW_Y|XCB_CONFIG_WINDOW_WIDTH|XCB_CONFIG_WINDOW_HEIGHT);
+        const u16 geommask = XCB_CONFIG_WINDOW_X|XCB_CONFIG_WINDOW_Y|XCB_CONFIG_WINDOW_WIDTH|XCB_CONFIG_WINDOW_HEIGHT;
+
+        geom = mask & (geommask | XCB_CONFIG_WINDOW_BORDER_WIDTH);
 
         if(geom)
         {
@@ -978,7 +1052,7 @@ configurerequest(XCBEvent *event)
             i32 newgx = 0;
             i32 newgy = 0;
 
-            applygravity(c->gravity, &oldgx, &oldgy, c->w, c->h, c->bw);
+            applygravity(c->gravity, &oldgx, &oldgy, c->w, c->h, oldbw);
             applygravity(c->gravity, &newgx, &newgy, rw, rh, c->bw);
 
             if(!(mask & XCB_CONFIG_WINDOW_X))
@@ -1010,7 +1084,7 @@ configurerequest(XCBEvent *event)
                 resizeclient(c, rx, ry, rw, rh);
 
                 /* idk make look better lazy */
-                if(ignoreAutoFloat)
+                if(ignoreAutoFloat || !(mask & geommask))
                 {   (void)0;
                 }
                 else if(!SHOULDBEFLOATING(c))
@@ -1163,6 +1237,14 @@ configurenotify(XCBEvent *event)
     (void)borderwidth;
 
     u8 sync = 0;
+
+    /* prevent client spoofing configure notify events */
+    if(XCB_EVENT_SENT(event))
+    {
+        /* no debug for now since we also send spoofed events and are subscribed to them lmafo */
+        return;
+    }
+
     if(win == _wm.root)
     {
         u8 dirty;
@@ -1227,6 +1309,11 @@ destroynotify(XCBEvent *event)
     const XCBWindow win         = ev->window;
     const XCBWindow eventwin    = ev->event;        /* The Event win is the window that sent the message */
 
+    /* prevent client spoofing destroy events since spec doesnt require handling on these, and its wierd */
+    if(unlikely(XCB_EVENT_SENT(event)))
+    {   return;
+    }
+
     (void)eventwin;
 
     u8 sync = 0;
@@ -1236,14 +1323,9 @@ destroynotify(XCBEvent *event)
     if(c)
     {
         u32 sticky = ISSTICKY(c);
-        bool wassel = ISSELECTED(c);
         Desktop *desk = c->desktop;
 
         unmanage(c, 1);
-
-        if(wassel)
-        {   focus(NULL);
-        }
 
         /* if desktop was selected re arrange (no need to waste resources if not visbile) */
         if(desk->mon->desksel == desk || sticky)
@@ -1337,16 +1419,11 @@ unmapnotify(XCBEvent *event)
     if(c)
     {
         u32 sticky = ISSTICKY(c);
-        bool wassel = ISSELECTED(c);
         Desktop *desk = c->desktop;
 
         setmapstate(c, WMMapStateUnmapped);
 
         unmanage(c, 0);
-
-        if(wassel)
-        {   focus(NULL);
-        }
 
         /* if desktop was selected re arrange (no need to waste resources if not visbile) */
         if(desk->mon->desksel == desk || sticky)
@@ -1552,6 +1629,10 @@ clientmessage(XCBEvent *event)
         if(checksticky(desktop))
         {   DebugWarn("Attempted to switch using sticky desktop protocol, ignoring...");
         }
+        else if(desktop > UINT16_MAX)
+        {
+            STATIC_ASSERT(FIELD_SIZEOF(Desktop, num), DESKTOP_NUM_MUST_BE_16_BITS);
+        }
         else
         {
             Client *tmpc = wintoclient(win);
@@ -1564,7 +1645,16 @@ clientmessage(XCBEvent *event)
             if(tmpm)
             {
                 desktop = MIN(desktop, UINT16_MAX);
+
+                Desktop *prev = tmpm->desksel;
+
                 setdesktopseli(tmpm, desktop);
+
+                if(tmpm == _wm.selmon && prev != tmpm->desksel)
+                {   focus(tmpm->desksel->sel);
+                }
+
+                sync = 1;
             }
         }
     }
@@ -1649,6 +1739,11 @@ clientmessage(XCBEvent *event)
         if(gravity == XCBNone)
         {   gravity = c->gravity;
         }
+        else if(gravity > XCBStaticGravity)
+        {
+            gravity = XCBStaticGravity;
+            DebugLog("Gravity exceeds XCBStaticGravity, clamping to XCBStaticGravity");
+        }
 
         if(c->gravity != gravity)
         {   c->gravity = gravity;
@@ -1678,10 +1773,12 @@ clientmessage(XCBEvent *event)
 
         XCBConfigureRequestEvent *gev = &_ev.xconfigurerequest;
 
-        gev->x = x;
-        gev->y = y;
-        gev->width = w;
-        gev->height = h;
+        enum { MIN_X11_REQUIRED = 1 };
+
+        gev->x = MAX(INT16_MIN, MIN(x, INT16_MAX));
+        gev->y = MAX(INT16_MIN, MIN(y, INT16_MAX));
+        gev->width = MAX(MIN_X11_REQUIRED, MIN(w, UINT16_MAX));
+        gev->height = MAX(MIN_X11_REQUIRED, MIN(h, UINT16_MAX));
         gev->window = c->win;
         gev->value_mask = mask;
         gev->response_type = XCB_CONFIGURE_REQUEST;
@@ -1707,34 +1804,33 @@ clientmessage(XCBEvent *event)
 
             if(likely(state == XCB_WINDOW_ICONIC_STATE))
             {
-                const u32 neverfocus = NEVERFOCUS(c);
-                const u32 isurgent = ISURGENT(c);
-                u32 inputflags = 0;
-
-                if(neverfocus)
-                {   inputflags |= XCB_WM_HINT_INPUT;
-                }
-
-                if(isurgent)
-                {   inputflags |= XCB_WM_HINT_URGENCY;
-                }
-
                 u32 wasvisible = ISVISIBLE(c);
 
-                XCBWMHints wmh =
-                {
-                    .flags = 0|XCB_WM_HINT_STATE|inputflags,
-                    .input = !neverfocus,
-                    .initial_state = state
-                };
+                /* TODO: Tehcnically mon could be null but no code currently does this  */
+                (void)ASSERT(c->desktop->mon);
 
-                updatewmhints(c, &wmh);
+                const bool wassel = (_wm.selmon == c->desktop->mon) && ISSELECTED(c);
+
+                if(!ISMAPICONIC(c))
+                {
+                    setwtypemapiconic(c, 1);
+                    sync = 1;
+                }
+
+                u32 visible = ISVISIBLE(c);
 
                 /* arrange if needed, else hide if needed */
-                if((wasvisible && !ISVISIBLE(c)) || (!wasvisible && ISVISIBLE(c)))
+                if(wasvisible != visible)
                 {
                     showhide(c);
+
+                    if(wassel && !visible)
+                    {   focus(NULL);
+                    }
+
                     arrange(c->desktop);
+
+                    sync = 1;
                 }
             }
             else
@@ -1757,8 +1853,12 @@ clientmessage(XCBEvent *event)
             if(likely(action < WM_STATE_LAST))
             {
                 /* updatewindowstate automatically ignores XCBNone on 0'ed atoms */
+
                 updatewindowstate(c, prop1, action);
-                updatewindowstate(c, prop2, action);
+
+                if(prop1 != prop2)
+                {   updatewindowstate(c, prop2, action);
+                }
 
                 /* only sync if we actually changed something or if something should have changed */
                 if(prop1 || prop2)
@@ -1818,7 +1918,22 @@ clientmessage(XCBEvent *event)
             {
                 if(c)
                 {
-                    focus(c);
+                    Desktop *desk = _wm.selmon->desksel;
+
+                    /* UNITY STRIKES AGAIN HOLY SHIT
+                     * some apps may request to be raised and focused at the same time
+                     * which wil cause the main ap to be focused again which will stop focusing
+                     * the sub window which will never focus the intended window..
+                     * WHY THE FUCK DO PEOPLE DESIGN APPS LIKE THIS?????????????
+                     * See Unity > Add Component > Click on text box
+                     */
+                    if(source == SOURCE_APPLICATION && desk && desk->sel == c && ISFOCUSED(c) && !NEVERFOCUS(c))
+                    {   raisefocus(c);
+                    }
+                    else
+                    {   focus(c);
+                    }
+
                     arrange(c->desktop);
                     DebugLog("Accepted _NET_ACTIVE_WINDOW request from #Previous[%u] #Active[%u] (source: %u) (important: %s)", requestor, c->win, source, isimportant ? "true" : "false");
                 }
@@ -1866,6 +1981,13 @@ clientmessage(XCBEvent *event)
             XCBWindow sibling = l1;
             u8 stack_mode = l2;
 
+            /* TODO: I think we should make a label to goto out this but this function is already a mess */
+            if(l2 > XCB_STACK_MODE_OPPOSITE)
+            {
+                stack_mode = XCB_STACK_MODE_OPPOSITE;
+                DebugWarn("Invalid stack mode requested in _NET_RESTACK_WINDOW");
+            }
+
             /* restacking isnt a problem so just warn cause we dont care who sends it */
             if(source != SOURCE_PAGER)
             {   DebugWarn("Non pager source requested _NET_RESTACK_WINDOW");
@@ -1880,8 +2002,12 @@ clientmessage(XCBEvent *event)
             config->window = c->win;
             config->sibling = sibling;
 
-            config->value_mask = XCB_CONFIG_WINDOW_SIBLING | XCB_CONFIG_WINDOW_STACK_MODE;
+            config->value_mask = XCB_CONFIG_WINDOW_STACK_MODE;
             config->stack_mode = stack_mode;
+
+            if(sibling != XCBNone)
+            {   config->value_mask |= XCB_CONFIG_WINDOW_SIBLING;
+            }
 
             configurerequest(&gev);
             sync = 1;
@@ -1913,11 +2039,17 @@ clientmessage(XCBEvent *event)
 
                     if(desk)
                     {
-                        setsticky(c, 0);
+                        /* technically mon can be null in theroy */
+                        (void)ASSERT(c->desktop->mon);
+
+                        const u32 wasfocused = (_wm.selmon == c->desktop->mon) && ISFOCUSED(c);
 
                         /* prevent focus/stack breaking if its already there */
                         if(old != desk)
-                        {   setclientdesktop(c, desk);
+                        {   ActionSendToDesktop(c, desk, true);
+                        }
+                        else
+                        {   setsticky(c, 0);
                         }
 
                         showhide(c);
@@ -1927,7 +2059,11 @@ clientmessage(XCBEvent *event)
                         }
 
                         arrange(desk);
-                        focus(NULL);
+
+                        if(wasfocused && !ISVISIBLE(c))
+                        {   focus(NULL);
+                        }
+
                         sync = 1;
                     }
                     else
@@ -2032,6 +2168,7 @@ propertynotify(XCBEvent *event)
         Debug0("Prop is invalid FIXME");
         return;
     }
+
     PropListen(_wm.dpy, win, type);
 }
 
