@@ -586,6 +586,11 @@ setdesktopsel(Monitor *mon, Desktop *desksel)
         Desktop *desk;
         Client *c;
 
+        /* unfocus if preivously focused and on the current monitor */
+        if(mon == _wm.selmon && prevdesk && prevdesk->sel && ISFOCUSED(prevdesk->sel))
+        {   unfocus(prevdesk->sel, 0);
+        }
+
         mon->desksel = desksel;
 
         for(desk = mon->desktops; desk; desk = nextdesktop(desk))
@@ -647,13 +652,19 @@ setmonsel(Monitor *m)
     {   return;
     }
 
-    if(_wm.selmon && _wm.selmon->desksel->sel)
-    {   unfocus(_wm.selmon->desksel->sel, 1);
+    Monitor *selmon = _wm.selmon;
+
+    if(selmon && selmon->desksel)
+    {
+        Client *sel = selmon->desksel->sel;
+
+        /* if the X Server says its focused defocus it else ignore */
+        if(sel && ISFOCUSED(sel))
+        {   unfocus(sel, 0);
+        }
     }
 
     _wm.selmon = m;
-
-    focus(NULL);
 
     updatedesktopnum();
     updatedesktopnames();
@@ -914,6 +925,7 @@ updateclientlist(XCBWindow win, enum ClientListModes type)
             XCB_ATOM_WINDOW, 32, XCBPropModeReplace, (const char *)data, item_len);
 }
 
+/* TODO: global stacking order between desktops and monitors may be wrong but local monitor shouold be right */
 void
 updateclientstackinglist(void)
 {
@@ -986,13 +998,12 @@ updateclientstackinglist(void)
     void *data = NULL;
     size_t item_len = 0;
     size_t item_size = 0;
+    XCBWindow nowins = XCB_NONE;
 
     GArrayGetArray(&_wm.clientstacking, &data, &item_len, NULL, &item_size);
 
     if(!data)
     {
-        XCBWindow nowins = XCB_NONE;
-
         data = &nowins;
         item_size = sizeof(XCBWindow);
         item_len = 0;
