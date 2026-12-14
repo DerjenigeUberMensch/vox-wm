@@ -1628,8 +1628,8 @@ wakeupconnection(XCBDisplay *display, int screen)
 int
 main(int argc, char **argv)
 {
-    WMHandleArgs(argc, argv);
     startup();
+    WMHandleArgs(argc, argv);
 
     {
         setup();
