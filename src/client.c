@@ -134,6 +134,33 @@ u32 HASSTRUT(Client *c)          {
 
                                     return result;
                                  }
+u32 OVERLAPSCLIENT(Client *c1, Client *c2)
+                                {
+                                    if(c1 == c2)
+                                    {   return false;
+                                    }
+
+                                    if(!ISVISIBLE(c1) || !ISVISIBLE(c2))
+                                    {   return false;
+                                    }
+
+                                    const i32 x1 = c1->x;
+                                    const i32 y1 = c1->y;
+                                    const i32 w1 = WIDTH(c1);
+                                    const i32 h1 = HEIGHT(c1);
+
+                                    const i32 x2 = c2->x;
+                                    const i32 y2 = c2->y;
+                                    const i32 w2 = WIDTH(c2);
+                                    const i32 h2 = HEIGHT(c2);
+
+                                    return x1 < x2 + w2 && x2 < x1 + w1 && y1 < y2 + h2 && y2 < y1 + h1;
+                                }
+u32 OCCLUDESCLIENT(Client *c1, Client *c2)
+                                {
+                                    /* TODO */
+                                    return 0;
+                                }
 
 void
 applygravity(const enum XCBBitGravity gravity, int32_t *x, int32_t *y, const uint32_t w, const uint32_t h, const uint32_t bw)
@@ -543,6 +570,34 @@ clientinitsizehints(Client *c, XCBSizeHints *size)
 }
 
 void
+clientinitwmhints(Client *c, XCBWMHints *wmh)
+{
+    if(!wmh)
+    {   return;
+    }
+
+    if(wmh->flags & XCB_WM_HINT_STATE)
+    {
+        switch (wmh->initial_state)
+        {
+            case XCB_WINDOW_ICONIC_STATE:
+                setwtypemapiconic(c, 1);
+                break;
+            case XCB_WINDOW_WITHDRAWN_STATE:
+                Debug0("Window is 'withdrawn' this is not handled by the window manager.");
+                break;
+            case XCB_WINDOW_NORMAL_STATE:
+                setwtypemapnormal(c, 1);
+                break;
+            default:
+                break;
+        }
+    }
+
+    updatewmhints(c, wmh);
+}
+
+void
 clientinitwtype(Client *c, XCBWindowProperty *windowtypereply)
 {
     if(windowtypereply && windowtypereply->type == XCB_ATOM_ATOM && windowtypereply->format == 32)
@@ -638,6 +693,23 @@ createclient(void)
 }
 
 void
+deiconify(Client *c)
+{
+    if(!ISMAPICONIC(c))
+    {   return;
+    }
+
+    setwtypemapnormal(c, 1);
+    sethidden(c, 0);
+
+    setclientstate(c, XCB_WINDOW_NORMAL_STATE);
+
+    showhide(c);
+
+    XCBMapWindow(_wm.dpy, c->win);
+}
+
+void
 focus(Client *c)
 {
     c = focusrealize(c);
@@ -709,7 +781,7 @@ focusrealize(Client *c)
     return c;
 }
 
-void
+void __HOT__
 grabbuttons(Client *c, uint8_t focused)
 {
     WMKeybindGrabButtons(c, focused);
@@ -719,6 +791,29 @@ void
 grabkeys(void)
 {
     WMKeybindGrabKeys();
+}
+
+void
+iconify(Client *c)
+{
+    if(ISMAPICONIC(c))
+    {   return;
+    }
+
+    const bool wassel = ISSELECTED(c);
+
+    setwtypemapiconic(c, 1);
+    sethidden(c, 1);
+
+    setclientstate(c, XCB_WINDOW_ICONIC_STATE);
+
+    abort();
+
+    XCBUnmapWindow(_wm.dpy, c->win);
+
+    if(wassel)
+    {   focus(NULL);
+    }
 }
 
 void
@@ -1016,7 +1111,7 @@ manage(XCBWindow win, bool allow_unmapped_window, void *replies[ManageClientLAST
     updateborder(c);
     sizehints = clientinitsizehints(c, hints);
     updateclass(c, cls);
-    updatewmhints(c, wmh);
+    clientinitwmhints(c, wmh);
     updatemotifhints(c, motifreply);
     updateicon(c, iconreply);
     updateclientdesktop(c);
@@ -1369,13 +1464,23 @@ setborderwidth(Client *c, uint16_t border_width)
 void
 setclientdesktop(Client *c, Desktop *desk)
 {
+    if(c->desktop == desk)
+    {
+        DebugWarn("Client is already on desktop: [%d]?[%d]", c->win, desk->num);
+        return;
+    }
+
+    if(ISFOCUSED(c))
+    {   unfocus(c, 0);
+    }
+
     detachcompletely(c);
     c->desktop = desk;
     attach(c);
     attachstack(c);
     attachfocus(c);
-    /* setsticky runs updateclientdesktop */
-    setsticky(c, 0);
+
+    updateclientdesktop(c);
 }
 
 void
@@ -1709,11 +1814,6 @@ setsticky(Client *c, u8 state)
     }
 
     SETFLAG(c->ewmhflags, WStateFlagSticky, !!state);
-
-    /* if this line is removed setclientdestkop() needs to be changed */
-    if(c->win && c->desktop)
-    {   updateclientdesktop(c);
-    }
 }
 
 void
@@ -1988,7 +2088,7 @@ updateclientdesktop(Client *c)
 {
     u32 deskindex;
 
-    if(ISSTICKY(c) || ISDESKTOP(c))
+    if(ISSTICKY(c))
     {   deskindex = UINT32_MAX;
     }
     else if(c->desktop)
@@ -2007,6 +2107,7 @@ unmanage(Client *c, uint8_t destroyed)
 {
     const XCBWindow win = c->win;
     const u32 hadstrut = HASSTRUT(c);
+    const bool wasfocused = ISFOCUSED(c) && c->desktop == _wm.selmon->desksel;
 
     /* prevent dangling pointer here woops */
     if(!destroyed)
@@ -2040,6 +2141,11 @@ unmanage(Client *c, uint8_t destroyed)
     updatecolormap(c, 0);
     updateclientlist(win, ClientListRemove);
     cleanupclient(c);
+
+    /* TODO dialog may have focused child already */
+    if(wasfocused)
+    {   focus(NULL);
+    }
 
     Debug("Unmanaged: [%u]", win);
 }
@@ -3043,54 +3149,38 @@ updatewindowtypes(Client *c, XCBAtom wtypes[], uint32_t atomslength)
 void
 updatewmhints(Client *c, XCBWMHints *wmh)
 {
-    if(wmh)
-    {
-        if(c == c->desktop->sel && wmh->flags & XCB_WM_HINT_URGENCY)
-        {
-            wmh->flags &= ~XCB_WM_HINT_URGENCY;
-            XCBSetWMHintsCookie(_wm.dpy, c->win, wmh);
-            /* dont put seturgent() here cause that would just undo what we did and be recursive */
+    if(!wmh)
+    {   return;
+    }
 
-            SETFLAG(c->ewmhflags, WStateFlagDemandAttention, 0);
-        }
-        else
-        {
-            /* dont put seturgent() here cause that would just undo what we did and be recursive */
-            SETFLAG(c->ewmhflags, WStateFlagDemandAttention, !!(wmh->flags & XCB_WM_HINT_URGENCY));
-        }
-        if(wmh->flags & XCB_WM_HINT_INPUT)
-        {   setwtypeneverfocus(c, !wmh->input);
-        }
-        else
-        {   setwtypeneverfocus(c, 0);
-        }
-        if(wmh->flags & XCB_WM_HINT_STATE)
-        {
-            switch(wmh->initial_state)
-            {
-                case XCB_WINDOW_ICONIC_STATE:
-                    if(!ISMAPICONIC(c))
-                    {   setwtypemapiconic(c, 1);
-                    }
-                    break;
-                case XCB_WINDOW_WITHDRAWN_STATE:
-                    Debug0("Window is 'withdrawn' this is not handled by the window manager.");
-                    break;
-                case XCB_WINDOW_NORMAL_STATE:
-                    if(!ISMAPNORMAL(c))
-                    {   setwtypemapnormal(c, 1);
-                    }
-                    break;
-                default:
-                    break;
-            }
-        }
-        if(wmh->flags & XCB_WM_HINT_ICON_PIXMAP)
-        {   /* update icon or something */
-        }
-        if(wmh->flags & XCB_WM_HINT_ICON_MASK)
-        {   /* use flagged bits to asign icon shape */
-        }
+    if(c == c->desktop->sel && (wmh->flags & XCB_WM_HINT_URGENCY))
+    {
+        wmh->flags &= ~XCB_WM_HINT_URGENCY;
+
+        XCBSetWMHintsCookie(_wm.dpy, c->win, wmh);
+
+        /* dont put seturgent() here cause that would just undo what we did and be recursive */
+        SETFLAG(c->ewmhflags, WStateFlagDemandAttention, 0);
+    }
+    else
+    {
+        /* dont put seturgent() here cause that would just undo what we did and be recursive */
+        SETFLAG(c->ewmhflags, WStateFlagDemandAttention, !!(wmh->flags & XCB_WM_HINT_URGENCY));
+    }
+
+    if(wmh->flags & XCB_WM_HINT_INPUT)
+    {   setwtypeneverfocus(c, !wmh->input);
+    }
+    else
+    {   setwtypeneverfocus(c, 0);
+    }
+
+    if(wmh->flags & XCB_WM_HINT_ICON_PIXMAP)
+    {   /* update icon or something */
+    }
+
+    if(wmh->flags & XCB_WM_HINT_ICON_MASK)
+    {   /* use flagged bits to asign icon shape */
     }
 }
 
