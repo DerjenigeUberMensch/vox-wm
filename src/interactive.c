@@ -28,6 +28,8 @@ InteractiveDrag
     i16 nx, ny;
     i16 x, y;
 
+    i16 lastx, lasty;
+
     i16 oldx, oldy;
     u16 oldw, oldh;
 
@@ -47,6 +49,9 @@ InteractiveResize
     i16 x, y;
 
     i32 nw, nh;
+
+    i16 lastx, lasty;
+    u16 lastw, lasth;
 
     i16 oldx, oldy;
     u16 oldw, oldh;
@@ -202,10 +207,6 @@ DragWindow(XCBWindow window, XCBButton button)
         free(geom);
     }
 
-    /* make sure calculations include border width */
-    drag->oldw += drag->bw * 2;
-    drag->oldh += drag->bw * 2;
-
     if(c)
     {
         /* prevent DOCKED from computing non floating */
@@ -221,6 +222,12 @@ DragWindow(XCBWindow window, XCBButton button)
         if(moncount() > 1)
         {   restackc(c->desktop, ASSERT(1));
         }
+
+        drag->lastx = drag->oldx = c->x;
+        drag->lasty = drag->oldy = c->y;
+        drag->oldw = c->w;
+        drag->oldh = c->h;
+        drag->bw = c->bw;
     }
     /* non managed clients cant possible always be in view so raise it */
     else
@@ -304,29 +311,38 @@ DragWindowHandler(XCBEvent *event, Arg arg)
                 drag->lasttime = mev->time;
             }
 
-            drag->nx = drag->oldx + mev->event_x - drag->x;
-            drag->ny = drag->oldy + mev->event_y - drag->y;
-
             c = wintoclient(drag->window);
 
-            if(c && (unlikely(drag->oldw != WIDTH(c) || drag->oldh != HEIGHT(c))))
+            if(c)
             {
-                drag->oldw = WIDTH(c);
-                drag->oldh = HEIGHT(c);
+                drag->oldw = c->w;
+                drag->oldh = c->h;
+                drag->bw = c->bw;
 
-                /* winit... alacrity... rust... */
-                DebugWarn("\"%s\" [%d] changed its sized while dragging ",
-                        c->netwmname ? c->netwmname : c->wmname ? c->wmname : "UNKNOWN",
-                        c->win
-                        );
+                if(unlikely(c->x != drag->lastx || c->y != drag->lasty))
+                {
+                    drag->lastx = drag->oldx = c->x;
+                    drag->lasty = drag->oldy = c->y;
+
+                    drag->x = mev->root_x;
+                    drag->y = mev->root_y;
+
+                    break;
+                }
             }
 
-            m = recttomon(drag->nx, drag->ny, drag->oldw, drag->oldh);
+            drag->nx = drag->oldx + mev->root_x - drag->x;
+            drag->ny = drag->oldy + mev->root_y - drag->y;
+
+            const i32 outerw = drag->oldw + 2 * drag->bw;
+            const i32 outerh = drag->oldh + 2 * drag->bw;
+
+            m = recttomon(drag->nx, drag->ny, outerw, outerh);
 
             m = m ? m : _wm.selmon;
 
             enum { SNAP_DOESNT_BREAK_ON_ONE_MONITOR = 1 };
-            moncount = rectmoncount(drag->nx, drag->ny, drag->oldw, drag->oldh);
+            moncount = rectmoncount(drag->nx, drag->ny, outerw, outerh);
 
             /* do nothing, TODO: Make this look pretty */
             if(moncount > SNAP_DOESNT_BREAK_ON_ONE_MONITOR)
@@ -336,14 +352,14 @@ DragWindowHandler(XCBEvent *event, Arg arg)
             else if (abs(m->wx - drag->nx) < snap)
             {   drag->nx = m->wx;
             }
-            else if (abs((m->wx + m->ww) - (drag->nx + drag->oldw)) < snap)
-            {   drag->nx = m->wx + m->ww - drag->oldw;
+            else if (abs((m->wx + m->ww) - (drag->nx + outerw)) < snap)
+            {   drag->nx = m->wx + m->ww - outerw;
             }
             if (abs(m->wy - drag->ny) < snap)
             {   drag->ny = m->wy;
             }
-            else if (abs((m->wy + m->wh) - (drag->ny + drag->oldh)) < snap)
-            {   drag->ny = m->wy + m->wh - drag->oldh;
+            else if (abs((m->wy + m->wh) - (drag->ny + outerh)) < snap)
+            {   drag->ny = m->wy + m->wh - outerh;
             }
 
             if(c)
@@ -363,6 +379,9 @@ DragWindowHandler(XCBEvent *event, Arg arg)
                     arrange(prevdesk);
                     arrange(c->desktop);
                 }
+
+                drag->lastx = c->x;
+                drag->lasty = c->y;
             }
             else
             {   XCBMoveWindow(_wm.dpy, drag->window, drag->nx, drag->ny);
@@ -526,6 +545,21 @@ ResizeWindowHandler(
                 rsz->lasttime = mev->time;
             }
 
+            c = wintoclient(rsz->window);
+
+            if(c && unlikely(c->x != rsz->lastx || c->y != rsz->lasty || c->w != rsz->lastw || c->h != rsz->lasth))
+            {
+                rsz->lastx = rsz->oldx = c->x;
+                rsz->lasty = rsz->oldy = c->y;
+                rsz->lastw = rsz->oldw = c->w;
+                rsz->lasth = rsz->oldh = c->h;
+
+                rsz->curx = mev->root_x;
+                rsz->cury = mev->root_y;
+
+                break;
+            }
+
             rsz->nw = rsz->oldw + rsz->horz * (mev->root_x - rsz->curx);
             rsz->nh = rsz->oldh + rsz->vert * (mev->root_y - rsz->cury);
 
@@ -550,8 +584,6 @@ ResizeWindowHandler(
             rsz->nx = rsz->oldx + !~rsz->horz * (rsz->oldw - rsz->nw);
             rsz->ny = rsz->oldy + !~rsz->vert * (rsz->oldh - rsz->nh);
 
-            c = wintoclient(rsz->window);
-
             if(c)
             {
                 if(!rsz->altmode)
@@ -560,6 +592,11 @@ ResizeWindowHandler(
                 else
                 {   resizeclient(c, rsz->nx, rsz->ny, rsz->nw, rsz->nh);
                 }
+
+                rsz->lastx = c->x;
+                rsz->lasty = c->y;
+                rsz->lastw = c->w;
+                rsz->lasth = c->h;
             }
             else
             {   XCBMoveResizeWindow(_wm.dpy, rsz->window, rsz->nx, rsz->ny, rsz->nw, rsz->nh);
@@ -870,6 +907,11 @@ ResizeWindow(XCBWindow window, XCBButton button, bool alt_mode)
         if(moncount() > 1)
         {   restackc(c->desktop, ASSERT(1));
         }
+
+        rsz->lastx = rsz->oldx = c->x;
+        rsz->lasty = rsz->oldy = c->y;
+        rsz->lastw = rsz->oldw = c->w;
+        rsz->lasth = rsz->oldh = c->h;
     }
     /* non managed clients cant possible always be in view so raise it */
     else
