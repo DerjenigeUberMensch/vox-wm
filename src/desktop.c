@@ -1,6 +1,8 @@
 #include <string.h>
 
+#include "XCB-TRL/xcb_trl.h"
 #include "client.h"
+#include "decorations.h"
 #include "monitor.h"
 #include "desktop.h"
 #include "bar.h"
@@ -418,77 +420,158 @@ restack(Desktop *desk)
     restackc(desk, 0);
 }
 
+static XCBWindow
+desktopbelow(Desktop *basedesk)
+{
+    Monitor *m;
+    Desktop *desk;
+
+    for(m = basedesk->mon; m; m = nextmonitor(m))
+    {
+        if(m == basedesk->mon)
+        {   desk = nextdesktop(basedesk);
+        }
+        else
+        {   desk = m->desktops;
+        }
+
+        for(; desk; desk = nextdesktop(desk))
+        {
+            Client *c = lastrstack(desk);
+
+            if(!c || !ISDESKTOP(c))
+            {   continue;
+            }
+
+            while(prevrstack(c) && ISDESKTOP(prevrstack(c)))
+            {   c = prevrstack(c);
+            }
+
+            (void)ASSERT(c);
+
+            return c->win;
+        }
+    }
+
+    return XCB_NONE;
+}
+
 void
 restackc(Desktop *desk, uint8_t force)
 {
-    XCBWindowChanges wc;
+    const u16 mask = XCB_CONFIG_WINDOW_SIBLING|XCB_CONFIG_WINDOW_STACK_MODE;
 
+    XCBWindowChanges wc = {0};
+
+    Client *c = NULL;
+    XCBWindow win;
+
+    wc.sibling = XCB_NONE;
+    wc.stack_mode = XCB_STACK_MODE_ABOVE;
+
+    /* Dekstops can spawn more than one monitor, and break shit */
+    for(c = laststack(desk); c && ISDESKTOP(c); c = prevstack(c))
+    {
+        win = c->win;
+
+        if(force || !c->oldrank)
+        {
+            if(!wc.sibling)
+            {   wc.sibling = desktopbelow(c->desktop);
+            }
+
+            if(wc.sibling)
+            {   XCBConfigureWindow(_wm.dpy, win, mask, &wc);
+            }
+            else
+            {   XCBLowerWindow(_wm.dpy, win);
+            }
+        }
+
+        wc.sibling = win;
+    }
+
+    /* normal windwos */
     wc.stack_mode = XCB_STACK_MODE_BELOW;
     /* TODO: Maybe use wc.sibling = _wm.root? That causes error to be generated though. */
     wc.sibling = _wm.wmcheckwin;
 
-    Client *c = NULL;
-    u8 config = 0;
-    u8 instack = 0;
-    XCBWindow win;
-
-    c = startstack(desk);
-
-    for(; c; c = nextstack(c))
+    for(c = startstack(desk); c; c = nextstack(c))
     {
-        config = 1;
-
-        /* optimizations */
-        if(!force)
-        {
-            /* if the client isnt attached which would be very unlikely, then just attach it or 'config' it as seen below */
-            instack = nextrstack(c) || prevrstack(c);
-            /* Client holds both lists so we just check if the next's are the same if not configure it, see above for instack */
-            config = nextrstack(c) != nextstack(c) || !instack;
+        /* skip desktops since we already handled them above */
+        if(ISDESKTOP(c))
+        {   goto SKIP;
         }
 
         win = c->win;
-
-        if(ISDECORACTIVE(c))
-        {   win = c->decor->win;
-        }
-
-        if(config)
+        /* optimizations */
+        if(force || !c->oldrank)
         {
-            XCBConfigureWindow(_wm.dpy, win, XCB_CONFIG_WINDOW_SIBLING|XCB_CONFIG_WINDOW_STACK_MODE, &wc);
-            Debug("Configured window: %s", c->netwmname);
-        }
+            XCBConfigureWindow(_wm.dpy, win, mask, &wc);
 
+            Debug("Configured window: %s", c->netwmname ? c->netwmname : c->wmname ? c->wmname : "(null)");
+        }
         wc.sibling = win;
+SKIP:
         /* replace linked lists with current list */
         c->rprev = c->sprev;
         c->rnext = c->snext;
-
     }
 
     /* replace tail pointers for linked list to be accurate */
 
-    desk->rstack = desk->stack;;
+    desk->rstack = desk->stack;
     desk->rlast = desk->slast;
-
-    /* Dekstops can spawn more than one monitor, and break shit */
-    Monitor *m;
-
-    for(m = _wm.mons; m; m = nextmonitor(m))
-    {
-        for(desk = m->desktops; desk; desk = nextdesktop(desk))
-        {
-            for(c = startstack(desk); c; c = nextstack(c))
-            {
-                if(ISDESKTOP(c))
-                {   XCBLowerWindow(_wm.dpy, c->win);
-                }
-            }
-        }
-    }
 
     /* update _NET_WM_CLIENT_LIST_STACKING */
     updateclientstackinglist();
+}
+
+static void
+__update__LIS(Desktop *desk)
+{
+    Client *c, *p;
+    size_t len = 0;
+
+    for(c = startstack(desk); c; c = nextstack(c))
+    {   c->oldrank = 0;
+    }
+
+    for(c = startstack(desk); c; c = nextstack(c))
+    {
+        /* Unattached clients have no previous node and
+         * aren't the head of the previous stacking list.
+         */
+        if(!prevrstack(c) && c != prevrstack(c))
+        {   continue;
+        }
+
+        size_t best = 0;
+
+        for(p = prevrstack(c); p && best < len; p = prevrstack(p))
+        {
+            if(p->oldrank > best)
+            {   best = p->oldrank;
+            }
+        }
+
+        c->oldrank = best + 1;
+
+        if(c->oldrank > len)
+        {   len = c->oldrank;
+        }
+    }
+
+    /* rebuild LIS */
+    for(c = laststack(desk); c; c = prevstack(c))
+    {
+        if(len && c->oldrank == len)
+        {   --len;
+        }
+        else
+        {   c->oldrank = 0;
+        }
+    }
 }
 
 void
@@ -496,6 +579,7 @@ reorder(Desktop *desk)
 {
     updatestackpriorityfocus(desk);
     MERGE_SORT_LINKED_LIST(Client, stackpriority, desk->stack, desk->slast, snext, sprev, 1, 0);
+    __update__LIS(desk);
 }
 
 /* how to return.
