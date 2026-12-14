@@ -21,6 +21,8 @@ void ActionMaximizeWindowVertical(Client *c);
 
 void ActionMaximizeWindowHorizontal(Client *c);
 
+void ActionSendToDesktop(Client *c, Desktop *desk, bool unstick);
+
 void ActionRestart(void);
 
 void ActionRestartQ(void);
