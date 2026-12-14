@@ -793,6 +793,7 @@ grabkeys(void)
     WMKeybindGrabKeys();
 }
 
+/* DONOT USE */
 void
 iconify(Client *c)
 {
