@@ -1212,6 +1212,9 @@ setupsys(void)
         DIECAT("pledge");
     }
 #endif /* __OpenBSD__ */
+
+    /* Allow for buffered debugging */
+    setvbuf(stderr, NULL, _IOFBF, BUFSIZ);
 }
 
 static void
@@ -1628,7 +1631,6 @@ main(int argc, char **argv)
     WMHandleArgs(argc, argv);
     startup();
 
-    do
     {
         setup();
         scan();
