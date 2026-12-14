@@ -1,4 +1,5 @@
 #include <pthread.h>
+#include <xcb/xproto.h>
 
 #include "khash.h"
 #include "xcb_trl.h"
@@ -111,7 +112,11 @@ __XValidateReply(
     }
     else if(reply)
     {
-        XCBGenericError _err = *(XCBGenericError *)reply;
+        XCBGenericError _err = {0};
+
+        memcpy(&_err, reply, sizeof(*reply));
+
+        /* TODO: properly initialize the error structure */
 
         _err.full_sequence = 0;
 
