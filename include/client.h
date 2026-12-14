@@ -200,6 +200,8 @@ struct Client
     uint32_t ewmhflags; /* EWMH types/states        */
     enum XCBBitGravity gravity; /* Client gravity   */
     XCBColormap colormap;   /* Clients colormap     */
+
+    size_t oldrank;     /* LIS STORAGE              */
 };
 
 /* Applies the gravity shifts specified by the gravity onto the x and y coordinates.
@@ -238,6 +240,8 @@ void NonNullArg(1) clientinitmapstate(Client *c, XCBGetWindowAttributes *wa);
  * RETURN: Non zero on User/Program Defined flags.
  */
 uint32_t NonNullArg(1) clientinitsizehints(Client *c, XCBSizeHints *size);
+/* Initializes the Client WMHints from the specified XCBWMHints struct. */
+void NonNullArg(1) clientinitwmhints(Client *c, XCBWMHints *wmh);
 /* Initializes the Client window type from the specified XCBWindowProperty. */
 void NonNullArg(1) clientinitwtype(Client *c, XCBWindowProperty *windowtypereply);
 /* Initializes the Client window state from the specified XCBWindowProperty. */
@@ -254,6 +258,8 @@ void NonNull configure(Client *c);
  * RETURN: NULL on Failure.
 */
 Client *createclient(void);
+/* Deiconifies a client, restoring it from the iconic state. */
+void NonNullArg(1) deiconify(Client *c);
 /* Sets focus to the specified client.
  * NOTE: if NULL provided first visible client in stack is choosen as focus specifier.
  */
@@ -272,6 +278,8 @@ void NonNull grabbuttons(Client *c, uint8_t focused);
  * Basically this just allows us to receive/intercept key press/release events.
  */
 void grabkeys(void);
+/* iconify a client */
+void NonNullArg(1) iconify(Client *c);
 /* Kills the specified window.
  * type:            Graceful            Sends a message to the window to kill itself.
  *                  Safedestroy         Sends a message to the window to kill itself, on failure, forcefully kill the window.
@@ -658,6 +666,10 @@ uint16_t NonNull HEIGHT(Client *c);
 /* STRUT */
 
 uint32_t NonNull HASSTRUT(Client *c);
+
+/* TODO: This looks ugly */
+uint32_t NonNull OVERLAPSCLIENT(Client *c1, Client *c2);
+
 
 /* manage */
 uint32_t CANMANAGE(XCBWindow win, bool allow_unmapped_window, XCBGetWindowAttributes *waattributes, XCBWindowProperty *wastate);
