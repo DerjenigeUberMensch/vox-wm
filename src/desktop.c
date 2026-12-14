@@ -542,7 +542,7 @@ __update__LIS(Desktop *desk)
         /* Unattached clients have no previous node and
          * aren't the head of the previous stacking list.
          */
-        if(!prevrstack(c) && c != prevrstack(c))
+        if(!prevrstack(c) && c != startrstack(desk))
         {   continue;
         }
 
