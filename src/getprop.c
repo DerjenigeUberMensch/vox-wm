@@ -57,7 +57,7 @@ Worker(
             {   continue;
             }
             else if(status == -1)
-            {   
+            {
                 if(unlikely(errno == inval))
                 {   DebugError("Semaphore is invalid");
                 }
@@ -82,18 +82,19 @@ Worker(
         status = CQueuePop(&_queue, &cookie);
 
         if(!status)
-        {   
+        {
             DebugError("Failed to pop from queue");
             continue;
         }
 
         if(cookie.type == PropExitThread)
-        {   
+        {
             Debug("Worker thread exiting");
             ResolveTPromise(&_worked_exited, NULL);
             return;
         }
 
+        /* TODO: This is slow */
         /* get replires back before handing it */
         XCBFlush(_wm.dpy);
 
@@ -117,7 +118,7 @@ QueueProperty(XCBDisplay *display, GetPropCookie *cookie)
     if(CQueueIsFull(&_queue))
     {
         if(cookie->type == PropExitThread)
-        {   
+        {
             /* discard events were shuttindg down Cookies go down with the display */
             while(CQueueIsFull(&_queue))
             {   CQueuePop(&_queue, NULL);
@@ -131,7 +132,7 @@ QueueProperty(XCBDisplay *display, GetPropCookie *cookie)
             int cnt = 0;
 
             while(unlikely(!status) && cnt < MAX_TILL_IGNORE)
-            {   
+            {
                 DebugWarn("Failed to add property to queue, retrying");
                 sched_yield();
                 status = CQueueAdd(&_queue, cookie);
@@ -140,7 +141,7 @@ QueueProperty(XCBDisplay *display, GetPropCookie *cookie)
 
             /* take the memory leak if the other trhead doesnt want to shut down */
             if(!status && cnt >= MAX_TILL_IGNORE)
-            {   
+            {
                 DebugError("Failed to add property to queue, ignoring");
 
                 /* abort on debug builds */
@@ -162,7 +163,7 @@ QueueProperty(XCBDisplay *display, GetPropCookie *cookie)
     status = CQueueAdd(&_queue, cookie);
 
     if(!status)
-    {   
+    {
         DebugWarn("Failed to add property to queue");
         PropUpdatePropertyGetReply(display, cookie);
         return;
@@ -172,7 +173,7 @@ POST:
 
     /* were fucked */
     if(unlikely(status == -1))
-    {   
+    {
         DebugWarn("Failed to post semaphore");
     }
 }
@@ -187,7 +188,7 @@ PropInit(void)
     }
 
     if(!_wm.use_threads)
-    {   
+    {
         DebugWarnOnce("Using single threads: NO_MULTI_THREAD");
         return;
     }
@@ -253,7 +254,7 @@ PropDestroy(void)
 
 
     if(!ASSERT(_wm.use_threads))
-    {   
+    {
         DebugError("UB encountered");
         UNLOCK_WM();
         /* leak memory over crashing */
@@ -272,7 +273,7 @@ PropDestroy(void)
     AwaitTPromiseTimeout(&_worked_exited, MAX_TIME_WAIT_MILLISECONDS);
 
     if(IsTPromiseDone(&_worked_exited))
-    {   
+    {
         CQueueDestroy(&_queue);
         sem_destroy(&counter);
         DestroyTPromiseFilled(&_worked_exited);
@@ -282,22 +283,22 @@ PropDestroy(void)
     }
 }
 
-void 
+void
 PropListen(
-        XCBDisplay *display, 
-        XCBWindow win, 
+        XCBDisplay *display,
+        XCBWindow win,
         enum PropertyType type
         )
-{   
+{
     PropArg arg = {0};
     PropListenArg(display, win, type, arg);
 }
 
 void
 PropListenArg(
-        XCBDisplay *display, 
-        XCBWindow win, 
-        enum PropertyType type, 
+        XCBDisplay *display,
+        XCBWindow win,
+        enum PropertyType type,
         PropArg arg
         )
 {
@@ -310,7 +311,7 @@ PropListenArg(
     GetPropCookie cookie = { .win = win, .type = type, .arg = arg};
 
     if(type == PropExitThread)
-    {   
+    {
         if(usethreads)
         {   QueueProperty(display, &cookie);
         }
@@ -318,7 +319,7 @@ PropListenArg(
     }
 
     if(!usethreads)
-    {   
+    {
         DebugWarnOnce("Using single threads: NO_MULTI_THREAD");
         PropUpdateProperty(display, &cookie);
         return;
