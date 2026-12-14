@@ -28,17 +28,18 @@ SECTIONCODE= -ffunction-sections -fdata-sections
 LINKMODE = ${DYNAMICLINK}
 MEMFLAGSALWAYS = -fno-omit-frame-pointer 
 MEMFLAGSDEBUG = -fsanitize=address,pointer-compare,pointer-subtract,undefined,leak -fasynchronous-unwind-tables -ftrapv -finstrument-functions
+MEMFLAGSEXTRA = -fsanitize=float-divide-by-zero,float-cast-overflow -fno-optimize-sibling-calls
 #-fsanitize=undefined,thread -fasynchronous-unwind-tables -ftrapv -D_FORTIFY_SOURCE=2 
 MEMFLAGS = ${MEMFLAGSALWAYS}
-MEMFLAGS += ${MEMFLAGSDEBUG}
+MEMFLAGS += ${MEMFLAGSDEBUG} ${MEMFLAGSEXTRA}
 
 WARNINGDEFAULT = -Wall -Wno-deprecated-declarations -Wshadow -Wuninitialized -Werror=format-security 
 WARNINGEXTRAS = -Wunreachable-code -Waggregate-return -Wstrict-overflow=4 -Wpointer-arith -Wstrict-aliasing
 WARNINGFLAGS = ${WARNINGDEFAULT} ${WARNINGEXTRAS}
 
-LINKTIMEOPTIMIZATIONS = -flto -flto=auto
+LINKTIMEOPTIMIZATIONS = -flto
 
-#SAFETYFLAGS = -fcf-protection=full -fharden-compares -fstack-protector-all -fstack-clash-protection -fharden-compares -fharden-conditional-branches -fharden-control-flow-redundancy  -fhardcfr-check-exceptions  -fhardcfr-check-returning-calls -fhardcfr-check-noreturn-calls=always 
+SAFETYFLAGS = -fcf-protection=full -fstack-protector-all -fstack-clash-protection
 PRELINKERFLAGS ?= -fpie -fstack-protector-strong -fstack-clash-protection ${LINKTIMEOPTIMIZATIONS} ${SECTIONCODE}
 
 # can set higher but function overhead is pretty small so meh
@@ -54,12 +55,12 @@ LINKRELEASE = ${NO_SANATIZE_FLAGS}
 #-Wl,--strip-all 
 LINKDEBUG = ${MEMFLAGS}
 
-DEBUGFLAGS = -ggdb -g3 -fverbose-asm ${HIDEFLAGS}
+DEBUGFLAGS = -ggdb -g3 -fverbose-asm -fstack-usage -gdwarf-5 ${HIDEFLAGS}
 CPPFLAGS = -D_DEFAULT_SOURCE -D_BSD_SOURCE -D_POSIX_C_SOURCE=200809L ${XINERAMAFLAGS}
 CCFLAGS  = ${CCVERSION} ${WARNINGFLAGS} ${INCS} ${CPPFLAGS} ${PRELINKERFLAGS} ${BUILD_ARCHITECTURE} ${HIDEFLAGS}
 RELEASEFLAGS = ${CCFLAGS} 
 
-DEBUG 	= ${DEBUGFLAGS} ${MEMFLAGS} -O0
+DEBUG 	= ${DEBUGFLAGS} ${MEMFLAGS} ${SAFETYFLAGS} -O0
 
 SIZE  	= ${RELEASEFLAGS} -Os 
 
