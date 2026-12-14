@@ -5,7 +5,8 @@
 #include "util.h"
 
 /* hashing */
-KHASH_MAP_INIT_INT(__CLIENTS__, Client *)
+/* KHASH_MAP_INIT_INT does not sparse keys for some reason? Which makes performance abysmal for X resource ID's */
+KHASH_INIT(__CLIENTS__, khint32_t, Client *, 1, kh_int_hash_func2, kh_int_hash_equal)
 static khash_t(__CLIENTS__) *hashedclients = NULL;
 
 int
@@ -13,11 +14,11 @@ addclienthash(Client *c, XCBWindow key)
 {
     /* no SIGSEV protection in khash so we must check ourselvs */
     if(!hashedclients)
-    {   
+    {
         setupclienthash();
         /* malloc probably failed */
         if(!hashedclients)
-        {   
+        {
             DebugWarn("Failed to reinitialize hashedclients");
             return EXIT_FAILURE;
         }
@@ -60,7 +61,7 @@ addclienthash(Client *c, XCBWindow key)
 
 void
 cleanupclienthash(void)
-{   
+{
     kh_destroy(__CLIENTS__, hashedclients);
     hashedclients = NULL;
 }
@@ -96,6 +97,6 @@ delclienthash(XCBWindow key)
 
 void
 setupclienthash(void)
-{   
+{
     hashedclients = kh_init(__CLIENTS__);
 }
