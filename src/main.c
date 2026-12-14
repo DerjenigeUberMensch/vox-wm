@@ -1630,7 +1630,8 @@ main(int argc, char **argv)
 {
     startup();
     WMHandleArgs(argc, argv);
-
+	
+	do
     {
         setup();
         scan();
