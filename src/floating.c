@@ -1,4 +1,4 @@
-
+#include <math.h> /* pow */
 #include <stdint.h>
 #include <string.h>
 /* POSIX strcasecmp()
@@ -265,6 +265,15 @@ __FLOAT__TYPE__EXTRA__CHECKS(Client *c)
     return strcasecmp(classname, instance);
 }
 
+static double
+__ease__out__float(double x, double n)
+{   return 1.0 - pow(1.0 - x, n);
+}
+
+static double
+__ease__out__mod(double x, double n)
+{   return __ease__out__float(x, 1.0 + n);
+}
 
 static bool
 __FLOAT__TYPE__IS__FLOATING(
@@ -274,11 +283,19 @@ __FLOAT__TYPE__IS__FLOATING(
         double pos
         )
 {
-    double total = (hints + geom + pos) / 3;
+    const double MAX_SCORE = 100;
 
-    double MAX_SCORE = 100;
+    const double POSITION_INFLUENCE = 1.0;
 
-    /* Debug("(h: %lf, g: %lf, p: %lf)", hints, geom, pos); */
+    double adjusted = __ease__out__mod(
+        geom / MAX_SCORE,
+        (pos / MAX_SCORE) * POSITION_INFLUENCE
+    ) * MAX_SCORE
+    ;
+
+    double total = (hints + adjusted) / 2.0;
+
+    Debug("(h: %lf, g: %lf, p: %lf)", hints, geom, pos);
 
     if(total > MAX_SCORE * .5)
     {   return true;
@@ -295,8 +312,6 @@ __FLOAT__TYPE__IS__FLOATING(
 
     return false;
 }
-
-
 
 bool
 SHOULDBEFLOATING(Client *c)
@@ -339,6 +354,7 @@ SHOULDBEFLOATING(Client *c)
                                         (void)name;
                                         Debug("[%s] Was Not Floating", name);
                                     }
+
                                     return ret;
                                 }
 bool
@@ -448,7 +464,7 @@ u32 SHOULDMAXIMIZE(Client *c)   {
 u32 DOCKEDINITIAL(Client *c)    {   Monitor *m = c->desktop->mon;
 
                                     const i16 wx = m->wx;
-                                    const i16 wy = m->my;
+                                    const i16 wy = m->wy;
                                     const i16 mx = m->mx;
                                     const i16 my = m->my;
 
