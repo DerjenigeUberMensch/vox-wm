@@ -21,7 +21,7 @@ ReadStartupApps(
     const ArgOpt *skipfile = WMCheckArg(WMArgSkipStartupFile);
 
     if(skipfile && skipfile->found)
-    {   
+    {
         Debug("Skipping startup file...");
         return;
     }
@@ -38,13 +38,13 @@ ReadStartupApps(
     config = (char *)WMConfigGetPath(WMFileStartup);
 
     if(!config)
-    {   
+    {
         DebugWarn("Failed to load Startup Apps");
         return;
     }
 
     if(!FFFileExists(config))
-    {   
+    {
         status = FFCreateFile(config);
 
         if(unlikely(status == EXIT_FAILURE))
@@ -58,7 +58,7 @@ ReadStartupApps(
     }
 
     FILE *fr = fopen(config, "r");
-    
+
     int fd;
 
     if(!fr)
@@ -68,7 +68,7 @@ ReadStartupApps(
     fd = fileno(fr);
 
     if(fd == ERROR)
-    {   
+    {
         Debug0("fileno");
         fclose(fr);
         return;
@@ -77,7 +77,7 @@ ReadStartupApps(
     status = FFLockFileRead(fd, true);
 
     if(status == ERROR)
-    {   
+    {
         fclose(fr);
         return;
     }
@@ -94,7 +94,7 @@ ReadStartupApps(
 
     /* some apps run from their root dir which would be in .config/vox-wm/startup.cfg or whaever. */
     if(olddir)
-    {   
+    {
         const char *wmfolder = WMConfigGetFolder(WMFolderConfig);
 
         status = chdir(wmfolder);
@@ -115,18 +115,18 @@ ReadStartupApps(
         }
 
         if(status == OVERFLOW_RETURN)
-        {   
+        {
             Debug0("Overflowed bufer when trying to load startup app");
             continue;
         }
         else if(status == PARSER_ERROR)
-        {   
+        {
             Debug0("Reached Parser error while trying to load statup app");
             continue;
         }
 
         if(!ASSERT(status == SUCCESS))
-        {   
+        {
             Debug0("Reached invalid state");
             continue;
         }
@@ -136,8 +136,8 @@ ReadStartupApps(
         status = wordexp(buff, &word, WRDE_NOCMD);
 
         if(status != 0)
-        {  
-            if(status == WRDE_NOSPACE) 
+        {
+            if(status == WRDE_NOSPACE)
             {   wordfree(&word);
             }
 
@@ -153,7 +153,7 @@ ReadStartupApps(
     }
 
     if(olddir)
-    {   
+    {
         status = chdir(olddir);
 
         if(status == ERROR)

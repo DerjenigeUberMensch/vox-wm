@@ -522,6 +522,25 @@ clientinitmapstate(Client *c, XCBGetWindowAttributes *wa)
     }
 }
 
+void
+clientinitmon(Client *c)
+{
+    Monitor *m;
+    Desktop *desk;
+
+    m = recttomon(c->x, c->y, c->w, c->h);
+
+    if(m)
+    {   desk = m->desksel;
+    }
+    /* fallback */
+    else
+    {   desk = _wm.selmon->desksel;
+    }
+
+    c->desktop = desk;
+}
+
 uint32_t
 clientinitsizehints(Client *c, XCBSizeHints *size)
 {
@@ -628,9 +647,6 @@ clientinittrans(Client *c, XCBWindow trans)
 
     if(trans && (t = wintoclient(trans)))
     {   c->desktop = t->desktop;
-    }
-    else
-    {   c->desktop = _wm.selmon->desksel;
     }
 }
 
@@ -1097,8 +1113,9 @@ manage(XCBWindow win, bool allow_unmapped_window, void *replies[ManageClientLAST
 
     /* this sets up the desktop which is quite important for some operations */
     clientinitcolormap(c, waattributes);
-    clientinittrans(c, trans ? *trans : 0);
     clientinitgeom(c, wg);
+    clientinitmon(c);
+    clientinittrans(c, trans ? *trans : 0);
     clientinitwtype(c, wtypeunused);
     clientinitwstate(c, stateunused);
     clientinitnetwmdesktop(c, netwmdesktopreply);

@@ -227,11 +227,12 @@ void NonNullArg(1) clientinitnetwmdesktop(Client *c, XCBWindowProperty *netwmdes
 void NonNull clientinitdecor(Client *c, uint32_t inputmask);
 /* Initializes the Clients floating status, based on clients flags/hints. _NET_WM_STATE/_NET_WM_WINDOW_TYPE */
 void NonNull clientinitfloat(Client *c);
-/* Initializes the Client geometry from the specified XCBWindowGeometry struct.
- */
+/* Initializes the Client geometry from the specified XCBWindowGeometry struct. */
 void NonNullArg(1) clientinitgeom(Client *c, XCBWindowGeometry *geometry);
-/*Initializes the Client window map state, and map iconic states. */
+/* Initializes the Client window map state, and map iconic states. */
 void NonNullArg(1) clientinitmapstate(Client *c, XCBGetWindowAttributes *wa);
+/* Initializes the Client monitor. */
+void NonNullArg(1) clientinitmon(Client *c);
 /* Updates size hints including user specified crap
  *
  * SEE XCB_SIZE_HINTS
@@ -246,7 +247,7 @@ void NonNullArg(1) clientinitwmhints(Client *c, XCBWMHints *wmh);
 void NonNullArg(1) clientinitwtype(Client *c, XCBWindowProperty *windowtypereply);
 /* Initializes the Client window state from the specified XCBWindowProperty. */
 void NonNullArg(1) clientinitwstate(Client *c, XCBWindowProperty *windowstatereply);
-/* Sets the correct client desktop if trans found, default to _wm.selmon->desksel if not.*/
+/* Sets the correct client desktop if trans found. */
 void NonNull clientinittrans(Client *c, XCBWindow trans);
 /* Updates the XServers knowledge of the clients coordinates.
  * NOTE: This is a sendevent to the c->win data type.
