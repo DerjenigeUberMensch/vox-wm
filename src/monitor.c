@@ -586,11 +586,6 @@ setdesktopsel(Monitor *mon, Desktop *desksel)
         Desktop *desk;
         Client *c;
 
-        /* unfocus if preivously focused and on the current monitor */
-        if(mon == _wm.selmon && prevdesk && prevdesk->sel && ISFOCUSED(prevdesk->sel))
-        {   unfocus(prevdesk->sel, 0);
-        }
-
         mon->desksel = desksel;
 
         for(desk = mon->desktops; desk; desk = nextdesktop(desk))
@@ -654,14 +649,8 @@ setmonsel(Monitor *m)
 
     Monitor *selmon = _wm.selmon;
 
-    if(selmon && selmon->desksel)
-    {
-        Client *sel = selmon->desksel->sel;
-
-        /* if the X Server says its focused defocus it else ignore */
-        if(sel && ISFOCUSED(sel))
-        {   unfocus(sel, 0);
-        }
+    if(selmon && selmon->desksel->sel)
+    {   unfocus(selmon->desksel->sel, 1);
     }
 
     _wm.selmon = m;

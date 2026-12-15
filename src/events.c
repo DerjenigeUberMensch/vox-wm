@@ -263,8 +263,10 @@ buttonpress(XCBEvent *event)
      *
      * TODO: Test out if removing this line matters, techcnailly focus should handle it but a client may exists not
      */
-    if ((m = recttomon(rootx, rooty, 1, 1)))
-    {   setmonsel(m);
+    if ((m = recttomon(rootx, rooty, 1, 1)) || (m = wintomon(eventroot)))
+    {
+        setmonsel(m);
+        focus(NULL);
     }
 
     Client *c;
@@ -398,11 +400,14 @@ motionnotify(XCBEvent *event)
     /* technically this is a dangling pointer but its a quick fix since this helps prevent uncessary arrange requests
      * (mostly a issue on Xephyr resizes)
      */
-    if(m && m != mon && m != _wm.selmon)
+    if(m != mon && mon)
     {
-        setmonsel(m);
-        /* make sure to also focus the client currently in focus. */
-        focus(NULL);
+        if(m)
+        {
+            setmonsel(m);
+            focus(NULL);
+        }
+
         sync = 1;
     }
 
@@ -479,14 +484,21 @@ enternotify(XCBEvent *event)
     {
         sync += (m != _wm.selmon);
         setmonsel(m);
+
+        if(sync)
+        {   focus(NULL);
+        }
     }
 
     u32 hoverfocus = USGetSetting(&_cfg, HoverFocus).data8[0];
 
-    if(hoverfocus && c && CANFOCUS(c) && !ISFOCUSED(c))
+    if(hoverfocus)
     {
-        focus(c);
-        sync = 1;
+        if(c && c != _wm.selmon->desksel->sel)
+        {
+            focus(c);
+            sync = 1;
+        }
     }
 
     if(sync)
@@ -550,119 +562,41 @@ focusin(XCBEvent *event)
     const XCBWindow eventwin    = ev->event;
     const u8 mode               = ev->mode;
 
+    (void)detail;
+    (void)mode;
+
     if(XCB_EVENT_SENT(event))
     {
         DebugWarn("A client attempted to spoof a focusin event, for whatever reason...");
         return;
     }
 
+    XCBWindow target = eventwin;
+
     u8 sync = 0;
 
-    if(mode != XCB_NOTIFY_MODE_NORMAL)
-    {   Debug("FocusIn: window=[%u] mode=%u detail=%u", eventwin, mode, detail);
+    Client *sel = NULL;
+
+    /* idk if it can be null or not maybe ????? */
+    if(_wm.selmon->desksel)
+    {   sel = _wm.selmon->desksel->sel;
     }
 
-    switch(mode)
+    if(sel)
     {
-        /* app changed focus normally (for once) */
-        case XCB_NOTIFY_MODE_NORMAL:
-            /* The actual focus changed while the keyboard was grabbed.
-             * Deny the new focus because users might be confused on why their
-             * app suddenly doesnt have keyboard input
-             */
-        case XCB_NOTIFY_MODE_WHILE_GRABBED:
-            break;
-        /* keyboard was ungrabbed, ignore because X should be focused correctly probably */
-        case XCB_NOTIFY_MODE_UNGRAB:
-        /* the application grabbed the keyboard for input but did not steal focus, (popup windwos or something) */
-        case XCB_NOTIFY_MODE_GRAB:
-            return;
-        default:
-            DebugWarn("Unknown focus mode: %d", mode);
-            return;
+        if(sel->win != target)
+        {
+            setfocus(sel);
+            Debug("Re-Focused: [%d]", target);
+            sync = 1;
+        }
+        else
+        {   Debug("Focused: [%d]", target);
+        }
     }
-
-    switch(detail)
-    {
-        /* if some app grabs keyboard focus, and the pointer moves to another app (and clicks or something),
-         * as of now we ignore since we cant really do anything about it,
-         * This can also hapen if a window becomes unviewble (race or X imploding)
-         * see XCB_NOTIFY_DETAIL_NONLINEAR
-         */
-        case XCB_NOTIFY_DETAIL_POINTER:
-        /* THIS tehcnically is just hover focus except we dont control it and the XServer just focuses whatever client is currnetly under the mouse
-         * Keyboard should tehcnicaly be consdiered to be on another window possibly, but this shoudlnt matter that much.
-         */
-        case XCB_NOTIFY_DETAIL_POINTER_ROOT:
-        /* This means that we lost focus somehow see POINTER_ROOT and NONLINEAR_VIRTUAL */
-        case XCB_NOTIFY_DETAIL_NONE:
-            return;
-        /* focus went from root to application to a sub window, this should be just ignored...
-         * .. but, isnt because we probaly dont manage that sub window and thus need to actually
-         * focus it directly... why.
-         */
-        case XCB_NOTIFY_DETAIL_VIRTUAL:
-        /* another app decided to change focus, to another app but this occured from root I think */
-        case XCB_NOTIFY_DETAIL_NONLINEAR_VIRTUAL:
-        /* the app focused one of its inner child windows which basically means its still focused on the app
-         * (nothing happened)
-         */
-        case XCB_NOTIFY_DETAIL_ANCESTOR:
-        /* DETAIL_ANCESTOR, but basically the app is handling focus between itself and is normally fine (normally) */
-        case XCB_NOTIFY_DETAIL_INFERIOR:
-        /* another app decided to change focus, to another app
-         * This could mean that its being stolen by another app rightfully, but not guranteed
-         * Since the siblings of the same app could the recepients
-         */
-        case XCB_NOTIFY_DETAIL_NONLINEAR:
-            break;
-        default:
-            DebugWarn("Unknown focus detail: %d", detail);
-            return;
+    else if(!sel)
+    {   Debug("Ignored focus: [%d]?", target);
     }
-
-    Client *cnew = wintoclient(eventwin);
-
-    /* make sure client is valid */
-    if(!cnew || !ISMAPPED(cnew) || !CANFOCUS(cnew))
-    {   return;
-    }
-
-    /* save on requests if we are already there. */
-    if(ISSELECTED(cnew) && ISFOCUSED(cnew))
-    {   return;
-    }
-
-    /* FIXME:L This is from focus() and may change ?IMPORTANT? */
-
-    focusrealize(cnew);
-
-    Desktop *desk = cnew->desktop;
-    Client *csel = desk->sel;
-
-    if(csel && csel != cnew && ISFOCUSED(csel))
-    {   unfocus(csel, 0);
-    }
-
-    if(ISURGENT(cnew))
-    {   seturgent(cnew, 0);
-    }
-
-    desk->sel = cnew;
-
-    grabbuttons(cnew, 1);
-    updatebordercol(cnew);
-
-    XCBChangeProperty(_wm.dpy, _wm.root, netatom[NetActiveWindow],
-                XCB_ATOM_WINDOW, 32, XCBPropModeReplace,
-                &cnew->win, 1
-                );
-
-    setclientnetstate(cnew, netatom[NetWMStateFocused], 1);
-
-    SETFLAG(cnew->ewmhflags, WStateFlagFocused, 1);
-
-    sync = 1;
 
     if(sync)
     {   XCBFlush(_wm.dpy);
@@ -677,52 +611,16 @@ focusout(XCBEvent *event)
     const XCBWindow eventwin     = ev->event;
     const u8 mode                = ev->mode;
 
+    (void)detail;
+    (void)mode;
+    (void)eventwin;
+
     if(XCB_EVENT_SENT(event))
     {
         DebugWarn("A client attempted to spoof a focusout event, for whatever reason...");
         return;
     }
 
-    /* focusout doesnt need to handle non-normal or while-grabbed modes */
-    if(mode != XCB_NOTIFY_MODE_NORMAL && mode != XCB_NOTIFY_MODE_WHILE_GRABBED)
-    {   return;
-    }
-
-    switch(detail)
-    {
-        case XCB_NOTIFY_DETAIL_POINTER:
-        case XCB_NOTIFY_DETAIL_POINTER_ROOT:
-        /* parent lost focus to a child, either another app took it or it went up the chain and this can be ignored */
-        case XCB_NOTIFY_DETAIL_INFERIOR:
-        case XCB_NOTIFY_DETAIL_NONE:
-            return;
-        case XCB_NOTIFY_DETAIL_ANCESTOR:
-        case XCB_NOTIFY_DETAIL_NONLINEAR:
-        case XCB_NOTIFY_DETAIL_VIRTUAL:
-        case XCB_NOTIFY_DETAIL_NONLINEAR_VIRTUAL:
-            break;
-        default:
-            DebugWarn("Unknown focusout detail: %d", detail);
-            return;
-    }
-
-    Client *c = wintoclient(eventwin);
-    XCBWindow empty = XCB_NONE;
-
-    /* ignore if another client already claimed focus */
-    if(!c || !ISFOCUSED(c))
-    {   return;
-    }
-
-    /* Clear out the currently active window if we are still focused on it
-     * BUt dont revert to root.
-     */
-
-    unfocus(c, 0);
-
-    XCBChangeProperty(_wm.dpy, _wm.root, netatom[NetActiveWindow], XCB_ATOM_WINDOW, 32, XCBPropModeReplace, &empty, 1);
-
-    XCBFlush(_wm.dpy);
 }
 
 void
