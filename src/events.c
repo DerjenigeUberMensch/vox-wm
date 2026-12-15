@@ -451,13 +451,13 @@ enternotify(XCBEvent *event)
     {   return;
     }
 
-    Client *c;
-    Monitor *m;
-    u8 sync = 0;
-
     if((mode != XCB_NOTIFY_MODE_NORMAL || detail == XCB_NOTIFY_DETAIL_INFERIOR) && target != _wm.root)
     {   return;
     }
+
+    Client *c;
+    Monitor *m;
+    u8 sync = 0;
 
     c = wintoclient(target);
 
@@ -475,17 +475,17 @@ enternotify(XCBEvent *event)
         }
     }
 
+    if(m)
+    {
+        sync += (m != _wm.selmon);
+        setmonsel(m);
+    }
+
     u32 hoverfocus = USGetSetting(&_cfg, HoverFocus).data8[0];
 
-    if(c && CANFOCUS(c) && (m != _wm.selmon || !ISFOCUSED(c)) && hoverfocus)
+    if(hoverfocus && c && CANFOCUS(c) && !ISFOCUSED(c))
     {
         focus(c);
-        sync = 1;
-    }
-    else if(m && m != _wm.selmon)
-    {
-        setmonsel(m);
-        focus(NULL);
         sync = 1;
     }
 

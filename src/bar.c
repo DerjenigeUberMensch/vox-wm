@@ -14,9 +14,9 @@ extern XCBAtom netatom[NetLast];
 extern XCBAtom wmatom[WMLast];
 extern UserSettings _cfg;
 
-u32 ISBAR(Client *c)  
+u32 ISBAR(Client *c)
                                 {
-                                    return (ISDOCK(c) && HASSTRUT(c)) || (ISABOVE(c) && ISDOCK(c) && ISSTICKY(c));
+                                    return ISDOCK(c) && (HASSTRUT(c) || ISABOVE(c) || ISSTICKY(c));
                                 }
 
 
@@ -29,12 +29,12 @@ enum BarSides GETBARSIDE(Monitor *m, Client *bar, uint8_t get_prev)
                                     f64 h = get_prev ? bar->oldh : bar->h;
 
                                     if(unlikely(m->mw <= 0 || m->mh <= 0))
-                                    {   
+                                    {
                                         DebugError("Invalid monitor geometry: %dx%d", m->mw, m->mh);
                                         return BarSideTop;
                                     }
 
-                                    /* 
+                                    /*
                                      * -1 -> left/top edge
                                      *  0 -> center
                                      *  1 -> right/bottom edge
@@ -123,7 +123,7 @@ updatebargeom(Desktop *desk)
             i32 w;
             i32 h;
             switch(side)
-            {   
+            {
                 case BarSideLeft:
                     bxr = USGetSetting(&_cfg, BarLX);
                     byr = USGetSetting(&_cfg, BarLY);
@@ -281,7 +281,7 @@ updatebars(Desktop *desk)
     updatebarpos(desk);
 }
 
-void 
+void
 updateworkarea(Desktop *desk)
 {
     Monitor *m = desk->mon;
@@ -308,7 +308,7 @@ updateworkarea(Desktop *desk)
         if(ISFIXED(c))
         {
             if(c->w > c->h)
-            {   
+            {
                 /* is it top bar ? */
                 if(c->y + c->h / 2 <= m->my + m->mh / 2)
                 {   side = BarSideTop;
