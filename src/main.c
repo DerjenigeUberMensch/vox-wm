@@ -644,10 +644,14 @@ restoredesktopsession(Monitor *m, char *buff, u16 len)
         if(desk)
         {
             Client *sel = wintoclient(DesktopSel);
+
             if(sel && sel->desktop != desk)
             {   setclientdesktop(sel, desk);
             }
-            focus(sel);
+
+            /* todo might be unsafe */
+            desk->sel = (sel && sel->desktop == desk) ? sel : NULL;
+
             setdesktoplayout(desk, DesktopOLayout);
             setdesktoplayout(desk, DesktopLayout);
         }
@@ -1630,7 +1634,7 @@ main(int argc, char **argv)
 {
     startup();
     WMHandleArgs(argc, argv);
-	
+
 	do
     {
         setup();
