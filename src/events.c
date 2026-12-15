@@ -979,6 +979,11 @@ configurerequest(XCBEvent *event)
                 /* ARE WE between monitors????????????? */
                 bool ignoreAutoFloat = oldmon != newmon || oldmon != c->desktop->mon || rectmoncount(c->x, c->y, c->w, c->h) > 1 || rectmoncount(rx, ry, rw, rh) > 1;
 
+                /* set monitor if a client moved */
+                if(newmon && newmon != c->desktop->mon)
+                {   setclientdesktop(c, newmon->desksel);
+                }
+
                 resizeclient(c, rx, ry, rw, rh);
 
                 /* idk make look better lazy */
