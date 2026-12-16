@@ -101,17 +101,7 @@ WMHandleVersion(const ArgOpt *opt)
     int byteorder = GET_BYTE_ORDER();
     int pointersize = sizeof(void *);
 
-#if defined(__GNUC__)
-    (void)compiler;
-    (void)timestamp;
-
-    compiler = "GCC";
-    timestamp = __TIMESTAMP__;
-    majorversion = __GNUC__;
-    minorversion = __GNUC_MINOR__;
-    patchversion = __GNUC_PATCHLEVEL__;
-    pointersize = __SIZEOF_POINTER__;
-#elif defined(__clang__)
+#if defined(__clang__)
     (void)compiler;
     (void)timestamp;
 
@@ -120,6 +110,16 @@ WMHandleVersion(const ArgOpt *opt)
     majorversion = __clang_major__;
     minorversion = __clang_minor__;
     patchversion = __clang_patchlevel__;
+    pointersize = __SIZEOF_POINTER__;
+#elif defined(__GNUC__)
+    (void)compiler;
+    (void)timestamp;
+
+    compiler = "GCC";
+    timestamp = __TIMESTAMP__;
+    majorversion = __GNUC__;
+    minorversion = __GNUC_MINOR__;
+    patchversion = __GNUC_PATCHLEVEL__;
     pointersize = __SIZEOF_POINTER__;
 #elif defined(_MSC_VER)
     (void)compiler;
