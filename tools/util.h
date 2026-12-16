@@ -595,10 +595,7 @@ STATIC_ASSERT(0, cannot_run_debug_with_ndebug)
                         } while(0)
 #endif
 
-typedef enum Cardinal Cardinal;
-
-enum
-Cardinal
+typedef enum Cardinal
 {
     North,
     South,
@@ -612,7 +609,7 @@ Cardinal
     SouthWest,
 
     CardinalCount,
-};
+} Cardinal;
 
 
 /* Functions */
