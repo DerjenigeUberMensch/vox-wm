@@ -13,9 +13,9 @@
 #include "util.h"
 #include "args.h"
 
-threadpool __thread__pool = NULL;
-pthread_mutex_t __thread_mutex = PTHREAD_MUTEX_INITIALIZER;
-int allocated_threads = 0;
+static threadpool __thread__pool = NULL;
+static pthread_mutex_t __thread_mutex = PTHREAD_MUTEX_INITIALIZER;
+static int allocated_threads = 0;
 
 int
 InitThreading(void)
@@ -23,7 +23,7 @@ InitThreading(void)
     pthread_mutex_lock(&__thread_mutex);
 
     if(__thread__pool)
-    {   
+    {
         pthread_mutex_unlock(&__thread_mutex);
         return EXIT_SUCCESS;
     }
@@ -34,7 +34,7 @@ InitThreading(void)
     u64 MAX_THREADS_REAL = MAX_THREADS_SYS;
 
     struct rlimit r;
-    
+
     if(getrlimit(RLIMIT_NPROC, &r) == 0)
     {   MAX_THREADS_REAL = r.rlim_cur;
     }
@@ -55,7 +55,7 @@ InitThreading(void)
         long val = strtol(opt->argument_return, &end, 10);
 
         if(*end == '\0')
-        {   
+        {
             aloc_threads = MAX(val, 0);
 
             if(MAX_THREADS_REAL > LONG_MAX)
@@ -82,7 +82,7 @@ InitThreading(void)
     }
 
     if(__thread__pool)
-    {   
+    {
         pthread_mutex_unlock(&__thread_mutex);
         return EXIT_SUCCESS;
     }
@@ -101,11 +101,11 @@ ThreadingWorker(void *arg)
     }
 
     if(!ASSERT(work->func))
-    {   goto CLEANUP;   
+    {   goto CLEANUP;
     }
 
     work->func(&work->arg);
-    
+
 CLEANUP:
     if(work->promise)
     {   ResolveTPromise(work->promise, NULL);
@@ -150,9 +150,9 @@ ThreadingAddWork(void (*function)(Generic *arg), Generic *arg, TPromise *optiona
     return EXIT_FAILURE;
 }
 
-void 
+void
 ThreadingWaitAll(void)
-{   
+{
     pthread_mutex_lock(&__thread_mutex);
     if(__thread__pool)
     {   thpool_wait(__thread__pool);
@@ -160,13 +160,13 @@ ThreadingWaitAll(void)
     pthread_mutex_unlock(&__thread_mutex);
 }
 
-void 
+void
 ThreadingDestroy(void)
-{   
+{
     pthread_mutex_lock(&__thread_mutex);
 
     if(__thread__pool)
-    {   
+    {
         /* this can be a memory leak sometimes... But currently there is not another good way to halt threads without breaking stuff */
         thpool_destroy(__thread__pool);
         __thread__pool = NULL;
@@ -177,9 +177,9 @@ ThreadingDestroy(void)
     pthread_mutex_unlock(&__thread_mutex);
 }
 
-void 
+void
 ThreadingPause(void)
-{   
+{
     pthread_mutex_lock(&__thread_mutex);
 
     if(__thread__pool)
@@ -189,9 +189,9 @@ ThreadingPause(void)
     pthread_mutex_unlock(&__thread_mutex);
 }
 
-void 
+void
 ThreadingResume(void)
-{   
+{
     pthread_mutex_lock(&__thread_mutex);
 
     if(__thread__pool)
@@ -201,7 +201,7 @@ ThreadingResume(void)
     pthread_mutex_unlock(&__thread_mutex);
 }
 
-int 
+int
 ThreadingGetNumWorking(void)
 {
     int ret = 0;
@@ -219,7 +219,7 @@ ThreadingGetNumWorking(void)
 
 bool
 ThreadingUsesThreads(void)
-{   
+{
     bool use_threads = false;
 
     pthread_mutex_lock(&__thread_mutex);
