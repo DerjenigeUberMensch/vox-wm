@@ -34,8 +34,8 @@
 
 
 enum
-{   
-    FFSysGetConfigPathLengthMAX = 
+{
+    FFSysGetConfigPathLengthMAX =
     /* MAX_FILENAME */
         255 *
 #ifdef __linux__
@@ -45,9 +45,9 @@ enum
         6
 #else
         10
-#endif 
+#endif
     ,
-    FFSysGetDataPathLengthMAX = 
+    FFSysGetDataPathLengthMAX =
     /* MAX_FILENAME */
         255 *
 #ifdef __linux__
@@ -59,7 +59,7 @@ enum
         12
 #endif
     ,
-    FFSysGetCachePathLengthMAX = 
+    FFSysGetCachePathLengthMAX =
     /* MAX_FILENAME */
         255 *
 #ifdef __linux__
@@ -137,7 +137,7 @@ FFGetSysConfigPathLength(
         void
         );
 
-/*  
+/*
  *
  * NOTE: argument len_return does NOT include the null byte in its length calculation.
  * NOTE: Recomended buff length FFSysGetConfigPathLengthMAX
@@ -152,7 +152,7 @@ FFGetSysConfigPath(
         size_t *len_return
         );
 
-/* Directory checking checks if the specified directory exists. 
+/* Directory checking checks if the specified directory exists.
  *
  * RETURN: EXIT_SUCCESS on Success.
  * RETURN: EXIT_FAILURE on Failure.
@@ -165,9 +165,11 @@ FFDirExists(
 
 /* Creates a directory based on path.
  *
- * Ex: 
+ * Ex:
  *      FFCreateDir("/home/user/.hidden_dir/other_dir/last_dir");
- * 
+ *
+ * NOTE: PATH IS MODIFIED TEMPORARILY during the function call, it is restored to its original state before returning.
+ *
  * RETURN: EXIT_SUCCESS on Success.
  * RETURN: EXIT_FAILURE on Failure.
  */
@@ -179,10 +181,11 @@ FFCreateDir(
 /* Creates a file and specified subdirectories if necessary.
  *
  * NOTE: ~ and ~/ are not supported /home/<user>/ must be used for FILE_NAME assuming home directory is meant.
- * 
+ *
  * EX:
  *      FFCreateFile("/home/john/.config/johns_config_directory/johns_config_file.cfg");
  *
+ * NOTE: PATH IS MODIFIED TEMPORARILY during the function call, it is restored to its original state before returning.
  *
  * RETURN: EXIT_SUCCESS on Success.
  * RETURN: EXIT_FAILURE on Failure.
@@ -215,9 +218,11 @@ FFFileExists(
 /* Creates a file and specified subdirectories if necessary.
  *
  * NOTE: ~ and ~/ are not supported /home/<user>/ must be used for FILE_NAME assuming home directory is meant.
- * 
+ *
  * EX:
  *      FFCreateFile("/home/john/.config/johns_config_directory/johns_config_file.cfg");
+ *
+ * NOTE: PATH IS MODIFIED TEMPORARILY during the function call, it is restored to its original state before returning.
  *
  * RETURN: EXIT_SUCCESS on Success.
  * RETURN: EXIT_FAILURE on Failure.
