@@ -10,14 +10,14 @@
 
 #include "wmpoll.h"
 
-GArray wm_poll_fds;
-GArray wm_poll_events;
-GArray wm_poll_revents;
-GArray wm_poll_callbacks;
-GArray wm_poll_args;
-GArray wm_poll_buff;
+static GArray wm_poll_fds;
+static GArray wm_poll_events;
+static GArray wm_poll_revents;
+static GArray wm_poll_callbacks;
+static GArray wm_poll_args;
+static GArray wm_poll_buff;
 
-volatile sig_atomic_t wm_poll_exit = 0;
+static volatile sig_atomic_t wm_poll_exit = 0;
 
 enum { PIPE_READ = 0, PIPE_WRITE = 1, PIPE_LAST };
 
@@ -41,7 +41,7 @@ WMPipeHandler(int fd, int revents, Generic arg)
 
 void
 WMPollInit(int NUM_OF_POLL_FDS)
-{   
+{
     enum { PIPE_FD = 1 };
 
     int status;
@@ -61,7 +61,7 @@ WMPollInit(int NUM_OF_POLL_FDS)
         }
 
         if(status != 0)
-        {   
+        {
             close(wake_pipe[PIPE_READ]);
             close(wake_pipe[PIPE_WRITE]);
             wake_pipe[PIPE_READ] = -1;
@@ -73,7 +73,7 @@ WMPollInit(int NUM_OF_POLL_FDS)
     {   has_pipe = 0;
     }
     else
-    {   
+    {
         NUM_OF_POLL_FDS += PIPE_FD;
         has_pipe = 1;
     }
@@ -119,7 +119,7 @@ WMPollInit(int NUM_OF_POLL_FDS)
     }
 }
 
-void 
+void
 WMPollAddFD(int fd, int events, void (*callback)(int fd, int events, Generic arg), Generic arg)
 {
     garray_i fd_end = GArrayEnd(&wm_poll_fds);
@@ -134,7 +134,7 @@ WMPollAddFD(int fd, int events, void (*callback)(int fd, int events, Generic arg
     }
 
     if(!ASSERT(callback))
-    {   
+    {
         DebugError("Invalid callback");
         return;
     }
@@ -238,11 +238,10 @@ WMPollRun(void)
 
     i64 wait_time_ms = WAIT_TIME_MS_CONVERSION * seconds;
 
-    has_pipe = 0;
     /* 200ms is slow neough that this spurious wakeup shouldnt matter too too much */
     if(!has_pipe)
     {
-        seconds = .2f;   
+        seconds = .2f;
         wait_time_ms = WAIT_TIME_MS_CONVERSION * seconds;
     }
 
@@ -388,14 +387,16 @@ WMPollWakeup(void)
     do
     {
         status = write(wake_pipe[PIPE_WRITE], &c, 1);
-        
+
         /* If write is interrupted by a signal, try again */
     } while(status < 0 && errno == EINTR);
 
     if(status < 0)
     {
         if(errno == EAGAIN || errno == EWOULDBLOCK)
-        {   return;
+        {
+            errno = err;
+            return;
         }
 
         /* shit */
@@ -410,7 +411,7 @@ WMPollCallExit(void)
 {   wm_poll_exit = 1;
 }
 
-void 
+void
 WMPollDestroy(void)
 {
     GArrayWipe(&wm_poll_fds);
@@ -422,12 +423,13 @@ WMPollDestroy(void)
 
     if(has_pipe)
     {
-        close(wake_pipe[PIPE_READ]);
-        close(wake_pipe[PIPE_WRITE]);
+        int i;
 
-        /* set to invalid file descriptors */
-        wake_pipe[PIPE_READ] = -1;
-        wake_pipe[PIPE_WRITE] = -1;
+        for(i = 0; i < PIPE_LAST; ++i)
+        {
+            close(wake_pipe[i]);
+            wake_pipe[i] = -1;
+        }
     }
 
     wm_poll_exit = 0;

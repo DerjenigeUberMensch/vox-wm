@@ -295,7 +295,7 @@ __FLOAT__TYPE__IS__FLOATING(
 
     double total = (hints + adjusted) / 2.0;
 
-    Debug("(h: %lf, g: %lf, p: %lf)", hints, geom, pos);
+    /* Debug("(h: %lf, g: %lf, p: %lf)", hints, geom, pos); */
 
     if(total > MAX_SCORE * .5)
     {   return true;

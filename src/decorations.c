@@ -1,4 +1,5 @@
 #include <stdlib.h>
+#include <xcb/xproto.h>
 
 #include "decorations.h"
 #include "util.h"
@@ -25,11 +26,12 @@ createdecoration(void)
         const u8 depth = XCB_COPY_FROM_PARENT;
         const XCBVisual visual = XCBDefaultVisual(_wm.dpy, _wm.screen);
         const u8  class = XCB_WINDOW_CLASS_INPUT_OUTPUT;
-        const u32 mask = XCB_CW_BACK_PIXEL | XCB_CW_BORDER_PIXEL | XCB_CW_OVERRIDE_REDIRECT;
+        const u32 mask = XCB_CW_BACK_PIXEL | XCB_CW_BACK_PIXMAP | XCB_CW_BORDER_PIXEL | XCB_CW_OVERRIDE_REDIRECT;
 
         XCBCreateWindowValueList va =
         {
-            .background_pixel = ~0,
+            .background_pixel = 0,
+            .background_pixmap = XCB_NONE,
             .border_pixel = 0,
             .override_redirect = 0,
         };
@@ -40,7 +42,7 @@ createdecoration(void)
     return decor;
 }
 
-void 
+void
 decorationhold(Decoration *decor, Client *c)
 {
     if(decor->holding)
@@ -67,7 +69,7 @@ decorationrelease(Decoration *decor, Client *c)
     XCBUnmapWindow(_wm.dpy, decor->win);
 }
 
-void 
+void
 decorationupdate(Decoration *decor, Client *c)
 {
     if(!decor->holding)
@@ -77,7 +79,7 @@ decorationupdate(Decoration *decor, Client *c)
     u32 mask = 0;
 
     if(decor->x != c->x)
-    {   
+    {
         decor->x = c->x;
         mask |= XCB_CONFIG_WINDOW_X;
     }
@@ -95,13 +97,13 @@ decorationupdate(Decoration *decor, Client *c)
     }
 
     if(decor->h != c->h)
-    {   
+    {
         decor->h = c->h;
         mask |= XCB_CONFIG_WINDOW_HEIGHT;
     }
 
     XCBWindowChanges changes =
-    {   
+    {
         .x = decor->x,
         .y = decor->y,
         .width = decor->w,
@@ -109,7 +111,7 @@ decorationupdate(Decoration *decor, Client *c)
     };
 
     if(mask)
-    {   
+    {
         XCBConfigureWindow(_wm.dpy, decor->win, mask, &changes);
         mask &= ~(XCB_CONFIG_WINDOW_X|XCB_CONFIG_WINDOW_Y);
         if(mask)
@@ -123,7 +125,7 @@ decorationfocus(Decoration *decor, Client *c, bool focus)
 {
 }
 
-void 
+void
 cleanupdecoration(Decoration *decor)
 {
     XCBDestroyWindow(_wm.dpy, decor->win);

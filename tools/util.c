@@ -22,10 +22,12 @@
  * SOFTWARE.
  */
 
-#include "util.h"
 #include <stdlib.h>
+#include <ctype.h>
 
-bool 
+#include "util.h"
+
+bool
 memempty(void *mem, size_t size)
 {
     size_t i;
@@ -42,18 +44,18 @@ memempty(void *mem, size_t size)
     return true;
 }
 
-bool 
+bool
 memnonempty(void *mem, size_t size)
 {   return !memempty(mem, size);
 }
 
-bool 
+bool
 memfilled(void *mem, size_t size)
 {
     size_t i;
 
     for(i = 0; i < size; ++i)
-    {   
+    {
         char *num = (char *)mem + i;
         if((unsigned char)*num != (unsigned char)(~0))
         {   return false;
@@ -62,8 +64,8 @@ memfilled(void *mem, size_t size)
     return true;
 }
 
-uint32_t 
-PACK_ARGB(uint8_t a, uint8_t r, uint8_t g, uint8_t b) 
+uint32_t
+PACK_ARGB(uint8_t a, uint8_t r, uint8_t g, uint8_t b)
 {
     int byteorder = GET_BYTE_ORDER();
 
@@ -92,48 +94,48 @@ UNPACK_ARGB(uint32_t argb, uint8_t *a_return, uint8_t *r_return, uint8_t *g_retu
     switch (byteorder)
     {
         /* Big Endian */
-        case 1234: 
-            if(b_return) 
+        case 1234:
+            if(b_return)
             {   *b_return = argb & 0xFF;
             }
-            if(g_return) 
+            if(g_return)
             {   *g_return = (argb >> 8) & 0xFF;
             }
-            if(r_return) 
+            if(r_return)
             {   *r_return = (argb >> 16) & 0xFF;
             }
-            if(a_return) 
+            if(a_return)
             {   *a_return = (argb >> 24) & 0xFF;
             }
         break;
 
         /* Little Endian */
-        case 4321: 
-            if(a_return) 
+        case 4321:
+            if(a_return)
             {   *a_return = (argb >> 24) & 0xFF;
             }
-            if(r_return) 
+            if(r_return)
             {   *r_return = (argb >> 16) & 0xFF;
             }
-            if(g_return) 
+            if(g_return)
             {   *g_return = (argb >> 8) & 0xFF;
             }
-            if(b_return) 
+            if(b_return)
             {   *b_return = argb & 0xFF;
             }
             break;
         /* PDP Endian */
-        case 3412: 
-            if(r_return) 
+        case 3412:
+            if(r_return)
             {   *r_return = (argb >> 16) & 0xFF;
             }
-            if(a_return) 
+            if(a_return)
             {   *a_return = (argb >> 24) & 0xFF;
             }
-            if(b_return) 
+            if(b_return)
             {   *b_return = argb & 0xFF;
             }
-            if(g_return) 
+            if(g_return)
             {   *g_return = (argb >> 8) & 0xFF;
             }
             break;
@@ -188,7 +190,7 @@ strjoin(const char *fmt, ...)
 
     va_end(copy);
 
-    if (len < 0) 
+    if (len < 0)
     {
         va_end(args);
         return NULL;
@@ -198,7 +200,7 @@ strjoin(const char *fmt, ...)
 
     char *str = malloc(lensafe);
 
-    if (!str) 
+    if (!str)
     {
         va_end(args);
         return NULL;
@@ -230,6 +232,28 @@ strjoin(const char *fmt, ...)
 }
 
 #endif
+
+bool strisempty(const char *str)
+{   return !str || str[0] == '\0';
+}
+
+bool strisuseful(const char *str)
+{
+    size_t i = 0;
+    bool useful = false;
+
+    while(str && str[i] != '\0')
+    {
+        if(!isspace(str[i]))
+        {
+            useful = true;
+            break;
+        }
+        ++i;
+    }
+
+    return useful;
+}
 
 
 Cardinal OPPOSITE_CARDINAL(Cardinal c)
@@ -276,7 +300,7 @@ void _Breakpoint(void) { volatile int *e = 0; if(e != (volatile int *)1) { e = (
 #include <poll.h>
 #include <limits.h>
 
-int 
+int
 upoll_poll(int fd, int events, i64 timeout_ms)
 {
     char buff[UPOLL_UNIT_SIZE];
@@ -285,7 +309,7 @@ upoll_poll(int fd, int events, i64 timeout_ms)
     return upoll_poll_mult(&fd, &events, &revents, buff, 1, timeout_ms);
 }
 
-int 
+int
 upoll_poll_mult(int *fds, int *events, int *revents, void *poll_buffer, size_t fds_count, i64 timeout_ms)
 {
     struct pollfd *pollfds = (struct pollfd *)poll_buffer;
@@ -331,11 +355,11 @@ upoll_poll_mult(int *fds, int *events, int *revents, void *poll_buffer, size_t f
 
 
 
-#ifdef __linux__ 
+#ifdef __linux__
 
 #include <pthread.h>
 
-int 
+int
 PTHREAD_INIT_RECURSIVE_MUTEX(pthread_mutex_t *mutex)
 {
     pthread_mutexattr_t attr;
@@ -349,7 +373,7 @@ PTHREAD_INIT_RECURSIVE_MUTEX(pthread_mutex_t *mutex)
 
     ret = pthread_mutexattr_settype(&attr, PTHREAD_MUTEX_RECURSIVE);
 
-    if (ret) 
+    if (ret)
     {
         pthread_mutexattr_destroy(&attr);
         return ret;

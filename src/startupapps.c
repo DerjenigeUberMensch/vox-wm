@@ -33,7 +33,7 @@ ReadStartupApps(
     enum { EOF_RETURN = 1 };
 
     int status;
-    char *config;
+    const char *config;
 
     config = (char *)WMConfigGetPath(WMFileStartup);
 
@@ -45,7 +45,17 @@ ReadStartupApps(
 
     if(!FFFileExists(config))
     {
-        status = FFCreateFile(config);
+        char *configCpy = strdup(config);
+
+        if(unlikely(!configCpy))
+        {
+            DebugWarn("Failed to allocate memory for startup config copy");
+            return;
+        }
+
+        status = FFCreateFile(configCpy);
+
+        free(configCpy);
 
         if(unlikely(status == EXIT_FAILURE))
         {   DebugWarn("Failed to create empty file for startup config.");
