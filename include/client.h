@@ -1,8 +1,7 @@
 #ifndef _WM_CLIENT_H
 #define _WM_CLIENT_H
 
-#include "../tools/XCB-TRL/xcb_trl.h"
-#include "XCB-TRL/xcb_trl_types.h"
+#include "XCB-TRL/xcb_trl.h"
 #include "decorations.h"
 #include "safebool.h"
 #include "util.h"
