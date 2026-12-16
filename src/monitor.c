@@ -1039,28 +1039,35 @@ updatenumlockmask(void)
     }
 
 	xcb_keycode_t *codes = xcb_get_modifier_mapping_keycodes(reply);
-	xcb_keycode_t target, *temp = NULL;
-	unsigned int i, j;
-
-    if(!(temp = xcb_key_symbols_get_keycode(_wm.syms, XK_Num_Lock)))
-    {   free(reply);
-        return;
-    }
-
-	target = *temp;
-	free(temp);
+    xcb_keycode_t *numlock_codes = xcb_key_symbols_get_keycode(_wm.syms, XK_Num_Lock);
 
     _wm.numlockmask = 0;
 
-	for(i = 0; i < 8; i++)
+    if(numlock_codes)
     {
-		for(j = 0; j < reply->keycodes_per_modifier; j++)
+
+        unsigned int i, j;
+
+        for(i = 0; i < 8; ++i)
         {
-            if(codes[i * reply->keycodes_per_modifier + j] == target)
-            {   _wm.numlockmask = (1 << i);
+            for(j = 0; j < reply->keycodes_per_modifier; ++j)
+            {
+                xcb_keycode_t *code;
+
+                for(code = numlock_codes; *code != XCB_NO_SYMBOL; ++code)
+                {
+                    if(codes[i * reply->keycodes_per_modifier + j] == *code)
+                    {
+                        _wm.numlockmask = (1 << i);
+                        break;
+                    }
+                }
             }
         }
+
+        free(numlock_codes);
     }
+
     free(reply);
 }
 
