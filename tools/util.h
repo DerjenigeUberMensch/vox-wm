@@ -666,7 +666,19 @@ void UNPACK_ARGB(uint32_t argb, uint8_t *a_return, uint8_t *r_return, uint8_t *g
  * RETURN: NULL on Failure.
  */
 char *strjoin(const char *fmt, ...);
+/* Check if a string is empty or is nul.
+ *
+ * RETURN: true if empty.
+ * RETURN: false otherwise.
+ */
+bool strisempty(const char *str);
 
+/* Checks if a string is not empty, is NOT only spaces, and contains at least one non-space character.
+ *
+ * RETURN: true if useful.
+ * RETURN: false otherwise.
+ */
+bool strisuseful(const char *str);
 /* Returns the opposite cardinal direction.
  *
  * RETURN: Cardinal
