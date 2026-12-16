@@ -18,7 +18,7 @@ static int initialized = 0;
 static const char *const MANIFEST_KEY = "manifest";
 static const char *const MANIFEST_DATABASE_KEY = "database";
 
-static int 
+static int
 INIT_MANIFEST_v1(const char *manifestPath)
 {
     enum { NUM_VARS = 2 };
@@ -76,7 +76,7 @@ INIT_MANIFEST_v1(const char *manifestPath)
 
     /* does it exist? */
     if(!FFFileExists(manifestPath))
-    {   
+    {
         ret = EXIT_FAILURE;
         goto FREE;
     }
@@ -103,7 +103,7 @@ INIT_MANIFEST_v1(const char *manifestPath)
         }
 
         if(!FFFileExists(manifestPath))
-        {   
+        {
             DebugWarn("Failed to create or initialize manifest file");
             ret = EXIT_FAILURE;
             goto FREE;
@@ -111,7 +111,7 @@ INIT_MANIFEST_v1(const char *manifestPath)
         else
         {
             if(FFIsFileEmpty(manifestPath))
-            {   
+            {
                 status = SCParserWrite(parser, manifestPath);
 
                 if(status)
@@ -183,7 +183,7 @@ InitManifest(void)
     const char *manifestPath = WMConfigGetPath(WMFileManifest);
 
     if(unlikely(!manifestPath))
-    {   
+    {
         DebugWarn("Failed to get manifest path");
         return EXIT_FAILURE;
     }
@@ -192,7 +192,17 @@ InitManifest(void)
 
     if(!FFFileExists(manifestPath))
     {
-        status = FFCreateFile((char *)manifestPath);
+        char *manifestPathCpy = strdup(manifestPath);
+
+        if(unlikely(!manifestPathCpy))
+        {
+            DebugWarn("Failed to allocate memory for manifest path copy");
+            return EXIT_FAILURE;
+        }
+
+        status = FFCreateFile(manifestPathCpy);
+
+        free(manifestPathCpy);
 
         if(status == EXIT_FAILURE)
         {
@@ -214,11 +224,11 @@ InitManifest(void)
     return EXIT_SUCCESS;
 }
 
-void 
+void
 DestroyManifest(void)
 {
     if(initialized)
-    {   
+    {
         memset(&manifest, 0, sizeof(WMManifest));
         initialized = 0;
     }
@@ -226,7 +236,7 @@ DestroyManifest(void)
 
 const WMManifest *
 GetManifest(void)
-{   
+{
     if(!initialized)
     {   return NULL;
     }
