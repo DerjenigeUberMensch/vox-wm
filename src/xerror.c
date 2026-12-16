@@ -7,7 +7,7 @@
 #include "xerror.h"
 
 /* 120s default */
-const u64 TTL_MILLISECONDS = 120 * 1000;
+static const u64 TTL_MILLISECONDS = 120 * 1000;
 
 enum { MAX_SKIP_IDS = 256 };
 
