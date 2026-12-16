@@ -330,7 +330,7 @@ FNotifyWaitForEvent(
             ++event_count;
 
             if(event_count == events_len_fill_max)
-            {   break;
+            {   return event_count;
             }
 
             offset += sizeof(struct inotify_event) + event->len;

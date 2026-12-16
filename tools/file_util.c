@@ -494,7 +494,7 @@ FFGetNewLine(
     {   ch = fgetc(f);
     }
 
-    return ferror(f) ? -2 : 1;
+    return ferror(f) ? -2 : -1;
 }
 
 int
