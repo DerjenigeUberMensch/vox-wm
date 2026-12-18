@@ -1,6 +1,8 @@
 #include <math.h> /* pow */
 #include <stdint.h>
 #include <string.h>
+#include <float.h>
+#include <math.h>
 /* POSIX strcasecmp()
  */
 #include <strings.h>
@@ -16,14 +18,23 @@
 extern WM _wm;
 extern UserSettings _cfg;
 
-int32_t MAX_ROUNDING_ERROR(void) { return INT32_C(2); }
+int32_t MAX_ROUNDING_ERROR(void)            { return INT32_C(2); }
+/* TODO: this is useless */
+int32_t MAX_ROUNDING_ERROR_M(Monitor *m)    {
+                                                (void)ASSERT(m);
+
+                                                f64 magnitude = MAX(m->mw, m->mh);
+                                                f64 error = magnitude * (FLT_EPSILON / 2.0);
+
+                                                return MAX(MAX_ROUNDING_ERROR(), (i32)ceil(error));
+                                            }
 /* Unfortunatly this seems to kinda not work with some applications, mainly because some set their location AFTER being mapped.
  * We could maybe have a timer or something that would make all configure requests apply this also.
  * Still dont know why, they do this (firefox), wouldnt it look better to do it before? IDK.
  */
 double COULDBEFLOATINGGEOM(Client *c)
                                 {
-                                    enum { ARRAY_LENGTH = 7 };
+                                    enum { ARRAY_LENGTH = 8 };
                                     enum { SCALE, WEIGHT, WEIGHT_LENGHT };
 
                                     const double
@@ -36,7 +47,8 @@ double COULDBEFLOATINGGEOM(Client *c)
                                         {   .65,       .50     },
                                         {   .50,       .70     },
                                         {   .25,       .85     },
-                                        {   .10,       1       },
+                                        {   .10,       1.0     },
+                                        {   .00,       1.0     },
                                     };
 
                                     const double
@@ -50,10 +62,12 @@ double COULDBEFLOATINGGEOM(Client *c)
                                         {   .50,       .60     },
                                         {   .25,       .75     },
                                         {   .10,       .95     },
+                                        {   .00,       1.0     },
                                     };
 
                                     bool widthBigger = c->w > c->h;
                                     bool sameSize = c->w == c->h;
+
                                     const double (*width)[WEIGHT_LENGHT];
                                     const double (*height)[WEIGHT_LENGHT];
 
@@ -82,13 +96,35 @@ double COULDBEFLOATINGGEOM(Client *c)
                                     double scorew = 100;
                                     double scoreh = 100;
 
+                                    double prev;
+                                    double div0;
+                                    double denom;
+                                    double t;
+
                                     for(i = 0; i < ARRAY_LENGTH; ++i)
                                     {
                                         sizew = m->mw * width[i][SCALE];
 
                                         if(c->w > sizew)
                                         {
-                                            scorew *= width[i][WEIGHT];
+                                            if(i == 0)
+                                            {   scorew *= width[i][WEIGHT];
+                                            }
+                                            else
+                                            {
+                                                prev = m->mw * width[i - 1][SCALE];
+                                                div0 = (prev - sizew);
+                                                denom = div0 ? div0 : 1.0;
+                                                t = (prev - c->w) / denom;
+
+                                                if(unlikely(!div0))
+                                                {   DebugError("Divide by zero, prev: %lf, sizew: %lf, c->w: %d", prev, sizew, c->w);
+                                                }
+
+                                                /* lerp over the score so no staggering */
+                                                scorew *= __lerp__linear(width[i - 1][WEIGHT], width[i][WEIGHT], t);
+                                            }
+
                                             break;
                                         }
                                     }
@@ -99,15 +135,31 @@ double COULDBEFLOATINGGEOM(Client *c)
 
                                         if(c->h > sizeh)
                                         {
-                                            scoreh *= height[i][WEIGHT];
+                                            if(i == 0)
+                                            {   scoreh *= width[i][WEIGHT];
+                                            }
+                                            else
+                                            {
+                                                prev = m->mh * height[i - 1][SCALE];
+                                                div0 = (prev - sizeh);
+                                                denom = div0 ? div0 : 1.0;
+                                                t = (prev - c->h) / denom;
+
+                                                if(unlikely(!div0))
+                                                {   DebugError("Divide by zero, prev: %lf, sizew: %lf, c->w: %d", prev, sizeh, c->h);
+                                                }
+
+                                                /* lerp over the score so no staggering */
+                                                scoreh *= __lerp__linear(height[i - 1][WEIGHT], height[i][WEIGHT], t);
+                                            }
                                             break;
                                         }
                                     }
 
                                     return (scorew + scoreh) / 2;
                                 }
-u32
-__COULD__BE__FLOATING__POSITION__FITS(const Client *c, double width_ratio, double height_ratio)
+double
+__COULD__BE__FLOATING__POSITION__OFFSET(const Client *c)
 {
     const Monitor *m = c->desktop->mon;
 
@@ -120,26 +172,15 @@ __COULD__BE__FLOATING__POSITION__FITS(const Client *c, double width_ratio, doubl
     const i32 cy = m->my + m->mh / 2;
 
     /* Calculate Distance */
-    const i32 cdx = labs(cx - x);
-    const i32 cdy = labs(cy - y);
+    const double dx = fabs((double)cx - x) / (double)(m->mw > 0 ? m->mw / 2.0 : 1.0);
+    const double dy = fabs((double)cy - y) / (double)(m->mh > 0 ? m->mh / 2.0 : 1.0);
 
-    const u8 isratiox = (cdx / (m->mw > 0 ? m->mw / 2.0 : 1.0)) >= width_ratio;
-    const u8 isratioy = (cdy / (m->mh > 0 ? m->mh / 2.0 : 1.0)) >= height_ratio;
-
-    /*
-    Debug0("----------------------------");
-    Debug("(%d, %d)", x, y);
-    Debug("(%d, %d)", cx, cy);
-    Debug("(%d, %d)", cdx, cdy);
-    Debug("(%f, %f)", cdx / (float)cx, cdy / (float)cy);
-    Debug("(%u, %u)", isratiox, isratioy);
-    Debug("SS: %f", width_ratio);
-    */
-    return isratiox || isratioy;
+    return fmax(dx, dy);
 }
+
 double COULDBEFLOATINGPOSITION(Client *c)
                                 {
-                                    enum { ARRAY_LENGTH = 7 };
+                                    enum { ARRAY_LENGTH = 8 };
                                     enum { SCALE, WEIGHT, WEIGHT_LENGHT };
 
                                     const double
@@ -153,22 +194,43 @@ double COULDBEFLOATINGPOSITION(Client *c)
                                         {   .10,       .20     },
                                         {   .05,       .07     },
                                         {   .02,       .05     },
+                                        {   .00,       .00     },
                                     };
 
+                                    double offset = __COULD__BE__FLOATING__POSITION__OFFSET(c);
+
+                                    double score = 0.0;
+
                                     int i;
-                                    double score = 100;
 
                                     for(i = 0; i < ARRAY_LENGTH; ++i)
                                     {
-                                        if(__COULD__BE__FLOATING__POSITION__FITS(c, POSITION_WEIGHTS[i][SCALE], POSITION_WEIGHTS[i][SCALE]))
+                                        if(offset >= POSITION_WEIGHTS[i][SCALE])
                                         {
-                                            score *= POSITION_WEIGHTS[i][WEIGHT];
+                                            if(i == 0)
+                                            {   score = POSITION_WEIGHTS[i][WEIGHT];
+                                            }
+                                            else
+                                            {
+                                                double low = POSITION_WEIGHTS[i][SCALE];
+                                                double high = POSITION_WEIGHTS[i - 1][SCALE];
+                                                double div0 = high - low;
+                                                double denom = div0 ? div0 : 1.0;
+                                                double t = (offset - low) / denom;
+
+                                                if(unlikely(!div0))
+                                                {   DebugError("Divide by zero, high: %lf, low: %lf, offset: %lf", high, low, offset);
+                                                }
+
+                                                /* lerp over the score so no staggering */
+                                                score = __lerp__linear(POSITION_WEIGHTS[i][WEIGHT], POSITION_WEIGHTS[i - 1][WEIGHT], t);
+                                            }
+
                                             break;
                                         }
                                     }
 
-                                    /* if its less than 2% the center then its basically centered already... so return 0 since we didnt match it */
-                                    return i == ARRAY_LENGTH ? 0 : score;
+                                    return score * 100;
                                 }
 double COULDBEFLOATINGHINTS(Client *c)
                                 {
@@ -237,7 +299,7 @@ double COULDBEFLOATINGHINTS(Client *c)
                                     }
                                     else
                                     {
-                                        score *= 0.1;
+                                        score *= 0.25;
                                         Debug0("Window has no special attributes.");
                                     }
 
@@ -275,6 +337,17 @@ __ease__out__mod(double x, double n)
 {   return __ease__out__float(x, 1.0 + n);
 }
 
+/* TODO: Finish this */
+static bool
+__FLOAT__CHECK__BIG(Client *c, double geom)
+{
+    if(DOCKED(c) || ISMAXIMIZEDVERT(c) || ISMAXIMIZEDHORZ(c))
+    {   return false;
+    }
+
+    return geom < 35.0;
+}
+
 static bool
 __FLOAT__TYPE__IS__FLOATING(
         Client *c,
@@ -284,18 +357,29 @@ __FLOAT__TYPE__IS__FLOATING(
         )
 {
     const double MAX_SCORE = 100;
+    const double HINT_INFLUENCE = .275;
 
-    const double POSITION_INFLUENCE = 1.0;
+    double strongest;
+    double average;
+    double confidence;
 
-    double adjusted = __ease__out__mod(
-        geom / MAX_SCORE,
-        (pos / MAX_SCORE) * POSITION_INFLUENCE
-    ) * MAX_SCORE
-    ;
+    double total;
 
-    double total = (hints + adjusted) / 2.0;
+    /* normailize */
+    pos = MIN(pos, MAX_SCORE);
 
-    /* Debug("(h: %lf, g: %lf, p: %lf)", hints, geom, pos); */
+    strongest = MAX(geom, pos);
+    average = (geom + pos ) / 2.0;
+    confidence = strongest / MAX_SCORE;
+
+    total = __lerp__linear(average, strongest, confidence);
+    total += (hints - (MAX_SCORE / 2.0)) * HINT_INFLUENCE;
+
+    Debug("(h: %lf, g: %lf, p: %lf)", hints, geom, pos);
+
+
+    /* TODO: add ISFIXED() */
+
 
     if(total > MAX_SCORE * .5)
     {   return true;
@@ -309,6 +393,46 @@ __FLOAT__TYPE__IS__FLOATING(
             return true;
         }
     }
+
+    /* above clients should always be floating since they can obscure monoce clients if not.*/
+    if(ISABOVE(c))
+    {   return true;
+    }
+
+    /* dialog boxes are important and should probably be floating */
+    if(ISDIALOG(c))
+    {   return true;
+    }
+
+    /* modal windows are jsut dialog but more important */
+    if(ISMODAL(c))
+    {   return true;
+    }
+
+    /* notifications are important and should probably be floating */
+    if(ISNOTIFICATION(c))
+    {   return true;
+    }
+
+    /* some splashes are fullscreen */
+    if(ISSPLASH(c) && __FLOAT__CHECK__BIG(c, geom))
+    {   return true;
+    }
+
+    /* some popus may be fullscreen */
+    if(ISPOPUPMENU(c) && __FLOAT__CHECK__BIG(c, geom))
+    {   return true;
+    }
+
+    if(ISFIXED(c) && __FLOAT__CHECK__BIG(c, geom))
+    {   return true;
+    }
+
+    /* combo is just a dorpdown menu */
+    if(ISCOMBO(c) || ISDROPDOWNMENU(c))
+    {   return true;
+    }
+
 
     return false;
 }

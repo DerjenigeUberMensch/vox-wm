@@ -264,9 +264,7 @@ buttonpress(XCBEvent *event)
      * TODO: Test out if removing this line matters, techcnailly focus should handle it but a client may exists not
      */
     if ((m = recttomon(rootx, rooty, 1, 1)) || (m = wintomon(eventroot)))
-    {
-        setmonsel(m);
-        focus(NULL);
+    {   setmonsel(m);
     }
 
     Client *c;
@@ -751,6 +749,12 @@ configurerequest(XCBEvent *event)
 
     if((c = wintoclient(target)))
     {
+         Debug("ConfigureRequest [%u] mask=0x%x "
+          "current=(%d,%d %ux%u) "
+          "requested=(%d,%d %ux%u)",
+          c->win, ev->value_mask,
+          c->x, c->y, c->w, c->h,
+          ev->x, ev->y, ev->width, ev->height);
         /* we need to notify the client even if we make no changes */
         const i16 oldx = c->x;
         const i16 oldy = c->y;

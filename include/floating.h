@@ -8,8 +8,10 @@
 #include "util.h"
 
 struct Client;
+struct Monitor;
 
 int32_t MAX_ROUNDING_ERROR(void);
+int32_t NonNull MAX_ROUNDING_ERROR_M(struct Monitor *m);
 uint32_t NonNull DOCKEDVERT(struct Client *c);
 uint32_t NonNull DOCKEDHORZ(struct Client *c);
 uint32_t NonNull DOCKED(struct Client *c);
@@ -34,9 +36,9 @@ uint32_t NonNull NEVERFOCUS(struct Client *c);
 uint32_t NonNull NEVERHOLDFOCUS(struct Client *c);
 uint32_t NonNull ISVISIBLE(struct Client *c);
 
-/* 
+/*
  */
-uint32_t NonNull ISMAPPED(struct Client *c); 
+uint32_t NonNull ISMAPPED(struct Client *c);
 uint32_t NonNull SHOWDECOR(struct Client *c);
 uint32_t NonNull ISSELECTED(struct Client *c);
 

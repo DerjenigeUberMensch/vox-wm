@@ -708,6 +708,8 @@ stackpriority(Client *c1, Client *c2)
         WTypeFlagDock,
         WTypeFlagSplash,
         WTypeFlagDialog,
+
+        /* IF YOU CHANGE THIS YOU MUST GO TO __FLOAT__TYPE__IS__FLOATING and update the params for always floating */
     };
     /* PRIORITY WHEN CHECKED: (IN ORDER)
      * HIGHEST [0]

@@ -1114,7 +1114,14 @@ manage(XCBWindow win, bool allow_unmapped_window, void *replies[ManageClientLAST
     /* this sets up the desktop which is quite important for some operations */
     clientinitcolormap(c, waattributes);
     clientinitgeom(c, wg);
-    clientinitmon(c);
+
+    c->desktop = _wm.selmon->desksel;
+    Debug("Initial geometry [%u]: (%d, %d), (%u, %u)", c->win, c->x, c->y, c->w, c->h);
+
+    if(!allow_unmapped_window && wg)
+    {   clientinitmon(c);
+    }
+
     clientinittrans(c, trans ? *trans : 0);
     clientinitwtype(c, wtypeunused);
     clientinitwstate(c, stateunused);
@@ -1161,6 +1168,7 @@ manage(XCBWindow win, bool allow_unmapped_window, void *replies[ManageClientLAST
         /* Some toolkits set the position hint, but don't actually set the position resulting in (0, 0) being the default position
          * Most of the times this doesnt matter since the client will be big enough to be considered 'DOCKED'
          * But sometimes dialog boxes are too small and need to be centered.
+         * fucking gtk bro no fixes since 2021
          */
         if(sizehints & XCB_SIZE_HINT_P_POSITION)
         {
