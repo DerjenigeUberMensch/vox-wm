@@ -6,10 +6,10 @@
 
 #include "xerror.h"
 
-/* 120s default */
-static const u64 TTL_MILLISECONDS = 120 * 1000;
+/* 45s default */
+static const u64 TTL_MILLISECONDS = 45 * 1000;
 
-enum { MAX_SKIP_IDS = 256 };
+enum { MAX_SKIP_IDS = 1024 };
 
 /* KHASH_MAP_INIT_INT does not sparse keys for some reason? Which makes performance abysmal for X resource ID's */
 KHASH_INIT(__KHASH__SKIP_IDS__, khint32_t, u64, 1, kh_int_hash_func2, kh_int_hash_equal)
