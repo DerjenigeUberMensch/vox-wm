@@ -24,7 +24,12 @@ extern "C" {
      inner_y1 >= outer_y1 && \
      inner_x2 <= outer_x2 && \
      inner_y2 <= outer_y2    \
-    ) 
+    )
+#endif
+
+
+#ifndef __lerp__linear
+#define __lerp__linear(a, b, t) ((a) + ((b) - (a)) * (t))
 #endif
 
 
