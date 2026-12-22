@@ -370,14 +370,9 @@ DragWindowHandler(XCBEvent *event, Arg arg)
 
                 if(m && m != c->desktop->mon)
                 {
-                    Desktop *prevdesk = c->desktop;
-
                     setclientdesktop(c, m->desksel);
 
                     focus(c);
-
-                    arrange(prevdesk);
-                    arrange(c->desktop);
                 }
 
                 drag->lastx = c->x;

@@ -608,6 +608,8 @@ setdesktopsel(Monitor *mon, Desktop *desksel)
             }
         }
 
+        arrangeqc(desksel);
+
         /* show currrent desktop */
         for(c = laststack(desksel); c; c = prevstack(c))
         {   showhide(c);
@@ -647,13 +649,21 @@ setmonsel(Monitor *m)
     {   return;
     }
 
-    Monitor *selmon = _wm.selmon;
+    Monitor *old = _wm.selmon;
 
-    if(selmon && selmon->desksel->sel)
-    {   unfocus(selmon->desksel->sel, 1);
+    if(old && old->desksel->sel)
+    {   unfocus(old->desksel->sel, 1);
     }
 
     _wm.selmon = m;
+
+    if(old && old->desksel)
+    {   arrangeqc(old->desksel);
+    }
+
+    if(m && m->desksel)
+    {   arrangeqc(m->desksel);
+    }
 
     updatedesktopnum();
     updatedesktopnames();

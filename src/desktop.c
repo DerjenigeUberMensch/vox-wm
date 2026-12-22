@@ -1,4 +1,5 @@
 #include <string.h>
+#include <xcb/xproto.h>
 
 #include "XCB-TRL/xcb_trl.h"
 #include "client.h"
@@ -20,7 +21,14 @@ void
 arrangeq(Desktop *desk)
 {
     reorder(desk);
-    restack(desk);
+    restackc(desk, 0);
+}
+
+void
+arrangeqc(Desktop *desk)
+{
+    reorder(desk);
+    restackc(desk, 1);
 }
 
 void __HOT__
@@ -30,7 +38,7 @@ arrange(Desktop *desk)
 
     reorder(desk);
     arrangedesktop(desk);
-    restack(desk);
+    restackc(desk, 0);
 }
 
 void
@@ -414,12 +422,6 @@ raisefocus(Client *c)
     desk->sel = sel;
 }
 
-void
-restack(Desktop *desk)
-{
-    restackc(desk, 0);
-}
-
 static XCBWindow
 desktopbelow(Desktop *basedesk)
 {
@@ -460,6 +462,7 @@ void
 restackc(Desktop *desk, uint8_t force)
 {
     const u16 mask = XCB_CONFIG_WINDOW_SIBLING|XCB_CONFIG_WINDOW_STACK_MODE;
+    const bool selected = desk->mon == _wm.selmon;
 
     XCBWindowChanges wc = {0};
 
@@ -492,11 +495,12 @@ restackc(Desktop *desk, uint8_t force)
     }
 
     /* normal windwos */
-    wc.stack_mode = XCB_STACK_MODE_BELOW;
-    /* TODO: Maybe use wc.sibling = _wm.root? That causes error to be generated though. */
     wc.sibling = _wm.wmcheckwin;
+    wc.stack_mode = selected ? XCB_STACK_MODE_ABOVE : XCB_STACK_MODE_BELOW;
 
-    for(c = startstack(desk); c; c = nextstack(c))
+    c = selected ? laststack(desk) : startstack(desk);
+
+    for(; c; c = selected ? prevstack(c) : nextstack(c))
     {
         /* skip desktops since we already handled them above */
         if(ISDESKTOP(c))

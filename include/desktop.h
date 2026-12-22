@@ -45,6 +45,8 @@ struct Layout
 
 /* quickly calculate arrange stuff */
 void NonNull arrangeq(Desktop *desk);
+/* quickly calculate (and force) arrange stuff */
+void NonNull arrangeqc(Desktop *desk);
 /* Arranges and restacks the windows in the specified desktop.
 */
 void NonNull arrange(Desktop *desk);

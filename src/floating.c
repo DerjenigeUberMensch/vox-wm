@@ -377,9 +377,7 @@ __FLOAT__TYPE__IS__FLOATING(
 
     Debug("(h: %lf, g: %lf, p: %lf)", hints, geom, pos);
 
-
     /* TODO: add ISFIXED() */
-
 
     if(total > MAX_SCORE * .5)
     {   return true;

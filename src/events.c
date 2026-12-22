@@ -371,7 +371,6 @@ motionnotify(XCBEvent *event)
     const XCBKeyCode keydetail  = ev->detail;
     const XCBTimestamp tim      = ev->time;
 
-
     (void)eventx;
     (void)eventy;
     (void)eventroot;
@@ -387,6 +386,17 @@ motionnotify(XCBEvent *event)
     if(target == XCBNone)
     {   return;
     }
+
+
+    u32 is_button = XCB_BUTTON_MASK_1|XCB_BUTTON_MASK_2|XCB_BUTTON_MASK_3|XCB_BUTTON_MASK_4|XCB_BUTTON_MASK_5;
+
+    /* prevent focus changing during pointer movement
+     * TODO: Most apps should wokr with this override but this line exists to cover interactivce.c
+     * Where clients like DragWindow may drag windwos and cause issues with our restack algorithm
+     */
+     if(state & is_button)
+     {  return;
+     }
 
     u8 sync = 0;
     static Monitor *mon = NULL;
@@ -456,6 +466,16 @@ enternotify(XCBEvent *event)
 
     if((mode != XCB_NOTIFY_MODE_NORMAL || detail == XCB_NOTIFY_DETAIL_INFERIOR) && target != _wm.root)
     {   return;
+    }
+
+    u32 is_button = XCB_BUTTON_MASK_1|XCB_BUTTON_MASK_2|XCB_BUTTON_MASK_3|XCB_BUTTON_MASK_4|XCB_BUTTON_MASK_5;
+
+    /* prevent focus changing during pointer movement
+     * TODO: Most apps should wokr with this override but this line exists to cover interactivce.c
+     * Where clients like DragWindow may drag windwos and cause issues with our restack algorithm
+     */
+    if(state & is_button)
+    {  return;
     }
 
     Client *c;
