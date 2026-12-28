@@ -1,0 +1,22 @@
+[
+  {
+    "text": "reference",
+    "collapsed": true,
+    "items": [
+      {
+        "text": "client",
+        "collapsed": true,
+        "items": [
+          {
+            "text": "focus",
+            "link": "/reference/client/focus"
+          },
+          {
+            "text": "focusrealize",
+            "link": "/reference/client/focusrealize"
+          }
+        ]
+      }
+    ]
+  }
+]

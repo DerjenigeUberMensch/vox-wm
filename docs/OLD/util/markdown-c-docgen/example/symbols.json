@@ -1,0 +1,17 @@
+[
+  {
+    "name": "focusrealize", "return_type": "Client *", "params": [{"type_name":"Client *","name":"c"}],
+    "signature": "Client *\nfocusrealize(Client *c);", "file": "client.c", "line": 12,
+    "internal": false, "definition": true, "variadic": false
+  },
+  {
+    "name": "focus", "return_type": "void", "params": [{"type_name":"Client *","name":"c"}],
+    "signature": "void\nfocus(Client *c);", "file": "client.c", "line": 18,
+    "internal": false, "definition": true, "variadic": false
+  },
+  {
+    "name": "isfocused", "return_type": "int", "params": [{"type_name":"const Client *","name":"c"}],
+    "signature": "static int\nisfocused(const Client *c);", "file": "client.c", "line": 29,
+    "internal": true, "definition": true, "variadic": false
+  }
+]
