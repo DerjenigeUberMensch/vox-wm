@@ -28,11 +28,11 @@ struct Desktop
     Client *clast;              /* Last Client in linked list   */
     Client *stack;              /* Client Stack Order           */
     Client *slast;              /* Last Client in Stack         */
-    Client *rstack;             /* restack Client order         */
-    Client *rlast;              /* Last restack Client          */
     Client *focus;              /* Client Focus Order           */
     Client *flast;              /* Client Last Focus            */
     Client *sel;                /* Selected Client              */
+    Client *saveptr;            /* Stack pointer; global restack*/
+
     Desktop *next;              /* Next Client in linked list   */
     Desktop *prev;              /* Previous Client in list      */
 };
@@ -43,18 +43,6 @@ struct Layout
 };
 
 
-/* quickly calculate arrange stuff */
-void NonNull arrangeq(Desktop *desk);
-/* quickly calculate (and force) arrange stuff */
-void NonNull arrangeqc(Desktop *desk);
-/* Arranges and restacks the windows in the specified desktop.
-*/
-void NonNull arrange(Desktop *desk);
-/* Arranges the windows in the specified desktop.
- *
- * NOTE: Does not restack windows.
- */
-void NonNull arrangedesktop(Desktop *desk);
 /* Adds Client to support _NET_CLIENT_LIST.
 */
 void NonNull attach(Client *c);
@@ -81,9 +69,6 @@ void detachcompletely(Client *c);
 /* Removes Client from desktop rendering stack order.
 */
 void detachstack(Client *c);
-/* Removes Client from previous restack order. (rstack);
- */
-void detachrestack(Client *c);
 /* Frees desktop and allocated desktop properties.
 */
 void NonNull cleanupdesktop(Desktop *desk);
@@ -117,17 +102,6 @@ Desktop *FuncNullable nextdesktop(Desktop *desktop);
 Desktop *FuncNullable prevdesktop(Desktop *desk);
 /* Raises a client to the top of the stack */
 void NonNull raisefocus(Client *c);
-/* Reorders(restacks) clients in current desk->stack */
-void NonNull restack(Desktop *desk);
-/* Restacks a specific desktop.
- * If force is 1, the client will be restacked regardless of its current position.
- * If force is 0, the client will only be restacked if it is not already in the correct position.
- *
- * NOTE: using a value of force = 0 is UNSAFE and is a implementation detail
- */
-void NonNull restackc(Desktop *desk, uint8_t force);
-/* "Restacks" clients on from linked list no effect unless restack called*/
-void NonNull reorder(Desktop *desk);
 /* Sets the desktops layouts, (not automatic arrange must be called after to apply changes.) */
 void NonNull setdesktoplayout(Desktop *desk, uint8_t layout);
 /*      reference point is c1.

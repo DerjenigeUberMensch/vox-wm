@@ -5,6 +5,7 @@
 /* keycodes */
 #include <X11/keysym.h>
 
+#include "stacking.h"
 #include "monitor.h"
 #include "bar.h"
 #include "client.h"
@@ -16,23 +17,6 @@
 extern WM _wm;
 extern XCBAtom netatom[];
 
-void
-arrangemon(Monitor *m)
-{
-    Desktop *desk;
-    for(desk = m->desktops; desk; desk = nextdesktop(desk))
-    {   arrange(desk);
-    }
-}
-
-void
-arrangemons(void)
-{
-    Monitor *m;
-    for(m = _wm.mons; m; m = nextmonitor(m))
-    {   arrangemon(m);
-    }
-}
 
 /* NOT RECOMMENDED AS REQUIRES MANUAL SETTING OF DESKTOP->NUM */
 void
@@ -608,7 +592,7 @@ setdesktopsel(Monitor *mon, Desktop *desksel)
             }
         }
 
-        arrangeqc(desksel);
+        restackf(desksel);
 
         /* show currrent desktop */
         for(c = laststack(desksel); c; c = prevstack(c))
@@ -651,19 +635,21 @@ setmonsel(Monitor *m)
 
     Monitor *old = _wm.selmon;
 
-    if(old && old->desksel->sel)
+    if(old && old->desksel && old->desksel->sel)
     {   unfocus(old->desksel->sel, 1);
     }
 
     _wm.selmon = m;
 
     if(old && old->desksel)
-    {   arrangeqc(old->desksel);
+    {   reorder(old->desksel);
     }
 
     if(m && m->desksel)
-    {   arrangeqc(m->desksel);
+    {   reorder(m->desksel);
     }
+
+    restackc(NULL, 1);
 
     updatedesktopnum();
     updatedesktopnames();
@@ -924,7 +910,9 @@ updateclientlist(XCBWindow win, enum ClientListModes type)
             XCB_ATOM_WINDOW, 32, XCBPropModeReplace, (const char *)data, item_len);
 }
 
-/* TODO: global stacking order between desktops and monitors may be wrong but local monitor shouold be right */
+/* Selected desktops have accurate global stacking order.
+ * Inactive desktop stacking order is approximated.
+ */
 void
 updateclientstackinglist(void)
 {
@@ -933,28 +921,14 @@ updateclientstackinglist(void)
     Client *c;
     int status;
 
-
     status = GArrayMoveHead(&_wm.clientstacking, GArrayStart(&_wm.clientstacking));
 
     if(!ASSERT(status == EXIT_SUCCESS))
     {   return;
     }
 
-    /* Desktops are lowered like this in restackc make sure that DEsktop clients are below every other client */
+    /* Clients on inactive desktops. */
     for(m = _wm.mons; m; m = nextmonitor(m))
-    {
-        for(desk = m->desktops; desk; desk = nextdesktop(desk))
-        {
-            for(c = startstack(desk); c; c = nextstack(c))
-            {
-                if(ISDESKTOP(c))
-                {   GArrayInsert(&_wm.clientstacking, &c->win, GArrayStart(&_wm.clientstacking));
-                }
-            }
-        }
-    }
-
-    for(m = _wm.mons; m; m = m->next)
     {
         for(desk = m->desklast; desk; desk = prevdesktop(desk))
         {
@@ -964,33 +938,23 @@ updateclientstackinglist(void)
 
             for(c = laststack(desk); c; c = prevstack(c))
             {
-                if(ISDESKTOP(c))
-                {   continue;
-                }
-
                 status = GArrayPushBack(&_wm.clientstacking, &c->win);
 
-                /* stacking isnt that important to care about failign to pushback some clients */
-                if(!likely(status == EXIT_SUCCESS))
-                {   DebugWarn("Failed to push client for whatever reason: [%d]", c->win);
+                if(unlikely(status != EXIT_SUCCESS))
+                {   DebugWarn("Failed to push client: [%d]", c->win);
                 }
             }
         }
+    }
 
-        desk = m->desksel;
+    /* Clients on selected desktops, in global stacking order. */
+    for(c = lastrstack(); c; c = prevrstack(c))
+    {
+        status = GArrayPushBack(&_wm.clientstacking, &c->win);
 
-        for(c = laststack(desk); c; c = prevstack(c))
+        if(!likely(status == EXIT_SUCCESS))
         {
-            if(ISDESKTOP(c))
-            {   continue;
-            }
-
-            status = GArrayPushBack(&_wm.clientstacking, &c->win);
-
-            /* stacking isnt that important to care about failign to pushback some clients */
-            if(!likely(status == EXIT_SUCCESS))
-            {   DebugWarn("Failed to push client for whatever reason: [%d]", c->win);
-            }
+            DebugWarn("Failed to push client: [%d]", c->win);
         }
     }
 

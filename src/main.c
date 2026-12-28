@@ -1607,6 +1607,9 @@ startupwm(void)
     if(displaycopy)
     {   free(displaycopy);
     }
+
+    _wm.rstack = NULL;
+    _wm.rlast = NULL;
 }
 
 void

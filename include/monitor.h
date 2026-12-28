@@ -6,14 +6,14 @@
 #include "util.h"
 
 /* cursor */
-enum CurType 
-{ 
-    CurNormal, 
-    CurResizeTopL, 
-    CurResizeTopR, 
-    CurMove, 
-    CurLast 
-}; 
+enum CurType
+{
+    CurNormal,
+    CurResizeTopL,
+    CurResizeTopR,
+    CurMove,
+    CurLast
+};
 
 enum ClientListModes
 {
@@ -85,7 +85,7 @@ Desktop *NonNull desktopnumindextodesktop(Monitor *m, u16 index);
  * RETURN: CardinalCount on Failure.
  */
 Cardinal dirtoemptymonl(Monitor *base);
-/* Finds the next monitor based on "dir" AKA Direction. 
+/* Finds the next monitor based on "dir" AKA Direction.
  * RETURN: Monitor * If exists
  * RETURN: NULL if not found
  */
@@ -115,7 +115,7 @@ void NonNullAll setdesktopsel(Monitor *mon, Desktop *desksel);
 void NonNull setdesktopseli(Monitor *mon, uint16_t num);
 /* Sets the selected monitor and updates mon data */
 void setmonsel(Monitor *m);
-/* Updates 
+/* Updates
  * type:            0       Adds the client win .
  *                  1       Removes the specified win.
  *                  2       Reloads the entire list.
@@ -129,7 +129,7 @@ void updateclientstackinglist(void);
 int  updategeom(void);
 /* checks and updates mask if numlock is active */
 void updatenumlockmask(void);
-/* Returns the Monitor if found from the specified window 
+/* Returns the Monitor if found from the specified window
  * RETURN: Monitor* on Success.
  * RETURN: NULL on Failure.
  */

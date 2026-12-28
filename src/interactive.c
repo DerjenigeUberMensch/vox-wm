@@ -217,12 +217,6 @@ DragWindow(XCBWindow window, XCBButton button)
 
         arrange(c->desktop);
 
-        /* soemtimes clients are below other sif they spwaned in later */
-        /* TODO: This is a quick fix, and prob should just reowkr restack but wahtrever */
-        if(moncount() > 1)
-        {   restackc(c->desktop, ASSERT(1));
-        }
-
         drag->lastx = drag->oldx = c->x;
         drag->lasty = drag->oldy = c->y;
         drag->oldw = c->w;
@@ -900,7 +894,7 @@ ResizeWindow(XCBWindow window, XCBButton button, bool alt_mode)
         /* soemtimes clients are below other sif they spwaned in later */
         /* TODO: This is a quick fix, and prob should just reowkr restack but wahtrever */
         if(moncount() > 1)
-        {   restackc(c->desktop, ASSERT(1));
+        {   restack(c->desktop);
         }
 
         rsz->lastx = rsz->oldx = c->x;

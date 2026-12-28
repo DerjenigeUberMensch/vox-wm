@@ -231,7 +231,7 @@ void NonNullArg(1) clientinitgeom(Client *c, XCBWindowGeometry *geometry);
 /* Initializes the Client window map state, and map iconic states. */
 void NonNullArg(1) clientinitmapstate(Client *c, XCBGetWindowAttributes *wa);
 /* Initializes the Client monitor. */
-void NonNullArg(1) clientinitmon(Client *c);
+void NonNullArg(1) clientinitmon(Client *c, bool mapped);
 /* Updates size hints including user specified crap
  *
  * SEE XCB_SIZE_HINTS
@@ -301,11 +301,6 @@ Client *NonNull lastfocus(struct Desktop *desk);
  * RETURN: NULL on Failure. (no clients)
  */
 Client *NonNull laststack(struct Desktop *desk);
-/* Returns the last client in desktop.
- * RETURN: Client * on Success.
- * RETURN: NULL on Failure. (no clients)
- */
-Client *NonNull lastrstack(struct Desktop *desk);
 /* cleanups client replies. */
 void NonNull managecleanup(void *replies[ManageClientLAST]);
 /* requests for clients cookies */
@@ -338,11 +333,6 @@ Client *FuncNullable nextclient(Client *c);
  * RETURN: NULL on Failure.
  */
 Client *FuncNullable nextstack(Client *c);
-/* Returns the next client in restack avaible.
- * RETURN: Client * on Success.
- * RETURN: NULL on Failure.
- */
-Client *FuncNullable nextrstack(Client *c);
 /* Returns the next client in focus order avaible.
  * RETURN: Client* on Success.
  * RETURN: NULL on Failure.
@@ -373,11 +363,6 @@ Client *FuncNullable prevfocus(Client *c);
  * RETURN: NULL on Failure.
  */
 Client *FuncNullable prevstack(Client *c);
-/* Returns the previous restack stack client avaible.
- * RETURN: Client * on Success.
- * RETURN: NULL on Failure.
- */
-Client *FuncNullable prevrstack(Client *c);
 /* Returns the prev visible client avaible.
  * RETURN: Client* on Success.
  * RETURN: NULL on Failure.
@@ -524,11 +509,6 @@ Client *NonNull startfocus(struct Desktop *desk);
  * RETURN: NULL on Failure. (no clients)
  */
 Client *NonNull startstack(struct Desktop *desk);
-/* Returns the first client in desktop rstack.
- * RETURN: Client * on Success.
- * RETURN: NULL on Failure. (no clients)
- */
-Client *NonNull startrstack(struct Desktop *desk);
 /* Unfocuses specified client and sets to focus to root if setfocus is true */
 void FuncNullable unfocus(Client *c, uint8_t setfocus);
 /* updates X to our allowed actions for the client */

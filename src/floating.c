@@ -641,13 +641,15 @@ u32 SHOULDMANAGE(const XCBWindow window)
 u32 WASDOCKEDVERT(Client *c)    {   const i16 wy = c->desktop->mon->wy;
                                     const u16 wh = c->desktop->mon->wh;
                                     const i16 y = c->oldy;
-                                    const u16 h = OLDHEIGHT(c);
+                                    u16 h = OLDHEIGHT(c);
+
+                                    
                                     return (wy == y) && (wh == h);
                                 }
 u32 WASDOCKEDHORZ(Client *c)    {   const i16 wx = c->desktop->mon->wx;
                                     const u16 ww = c->desktop->mon->ww;
                                     const i16 x = c->oldx;
-                                    const u16 w = OLDWIDTH(c);
+                                    u16 w = OLDWIDTH(c);
                                     return (wx == x) && (ww == w);
                                 }
 
@@ -656,14 +658,14 @@ u32 WASDOCKED(Client *c)        { return WASDOCKEDVERT(c) && WASDOCKEDHORZ(c); }
 u32 DOCKEDVERT(Client *c)       {   const i16 wy = c->desktop->mon->wy;
                                     const u16 wh = c->desktop->mon->wh;
                                     const i16 y = c->y;
-                                    const u16 h = HEIGHT(c);
+                                    u16 h = HEIGHT(c);
                                     return (wy == y) && (wh == h);
                                 }
 
 u32 DOCKEDHORZ(Client *c)       {   const i16 wx = c->desktop->mon->wx;
                                     const u16 ww = c->desktop->mon->ww;
                                     const i16 x = c->x;
-                                    const u16 w = WIDTH(c);
+                                    u16 w = WIDTH(c);
                                     return (wx == x) && (ww == w);
                                 }
 u32 DOCKED(Client *c)           { return DOCKEDVERT(c) && DOCKEDHORZ(c); }

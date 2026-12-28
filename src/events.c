@@ -272,7 +272,7 @@ buttonpress(XCBEvent *event)
     if((c = wintoclient(target)))
     {
         focus(c);
-        arrangeq(c->desktop);
+        restack(c->desktop);
         XCBAllowEvents(_wm.dpy, XCB_ALLOW_REPLAY_POINTER, XCB_CURRENT_TIME);
         sync = 1;
     }
@@ -762,7 +762,7 @@ configurerequest(XCBEvent *event)
 
     Client *c;
     u8 sync = 0;
-    u8 restack = 0;
+    u8 _restack = 0;
     u8 geom = 0;
 
     XCBWindow target = win;
@@ -810,7 +810,7 @@ configurerequest(XCBEvent *event)
 
             resizeclient(c, rx, ry, rw, rh);
             configure(c);
-            arrangeq(c->desktop);
+            restack(c->desktop);;
             sync = 1;
             goto SYNC;
         }
@@ -861,7 +861,7 @@ configurerequest(XCBEvent *event)
                         if(c1)
                         {
                             attachfocusbefore(c1, c);
-                            restack = 1;
+                            _restack = 1;
                         }
                         Debug("Raised Client: [%u] above [%u]", c->win, ev->sibling);
                         break;
@@ -869,7 +869,7 @@ configurerequest(XCBEvent *event)
                         if(c1)
                         {
                             attachfocusafter(c1, c);
-                            restack = 1;
+                            _restack = 1;
                         }
                         Debug("Lowered Client: [%u] below [%u]", c->win, ev->sibling);
                         break;
@@ -877,7 +877,7 @@ configurerequest(XCBEvent *event)
                         if(c1 && OVERLAPSCLIENT(c, c1) && stackpriority(c, c1))
                         {
                             raisefocus(c);
-                            restack = 1;
+                            _restack = 1;
                         }
                         Debug("Raised Client: [%u] above stack from [%u]", c->win, ev->sibling);
                         break;
@@ -887,7 +887,7 @@ configurerequest(XCBEvent *event)
                             if(c->desktop->flast != c)
                             {
                                 attachfocusafter(c->desktop->flast, c);
-                                restack = 1;
+                                _restack = 1;
                             }
                         }
                         Debug("Lowerd Client: [%u] below stack from [%u]", c->win, ev->sibling);
@@ -898,14 +898,14 @@ configurerequest(XCBEvent *event)
                             if(stackpriority(c, c1))
                             {
                                 raisefocus(c);
-                                restack = 1;
+                                _restack = 1;
                             }
                             else if(stackpriority(c1, c))
                             {
                                 if(c->desktop->flast != c)
                                 {
                                     attachfocusafter(c->desktop->flast, c);
-                                    restack = 1;
+                                    _restack = 1;
                                 }
                             }
                         }
@@ -919,27 +919,27 @@ configurerequest(XCBEvent *event)
                 {
                     case XCB_STACK_MODE_ABOVE:
                         raisefocus(c);
-                        restack = 1;
+                        _restack = 1;
                         Debug("Raised Client: [%u] above stack", c->win);
                         break;
                     case XCB_STACK_MODE_BELOW:
                         if(c->desktop->flast != c)
                         {
                             attachfocusafter(c->desktop->flast, c);
-                            restack = 1;
+                            _restack = 1;
                         }
                         Debug("Lowered Client: [%u] below stack", c->win);
                         break;
                     case XCB_STACK_MODE_TOP_IF:
                         raisefocus(c);
-                        restack = 1;
+                        _restack = 1;
                         Debug("Raised Client: [%u] above stack if occluded", c->win);
                         break;
                     case XCB_STACK_MODE_BOTTOM_IF:
                         if(c->desktop->flast != c)
                         {
                             attachfocusafter(c->desktop->flast, c);
-                            restack = 1;
+                            _restack = 1;
                         }
                         Debug("Lowerd Client: [%u] below stack if occluded", c->win);
                         break;
@@ -950,7 +950,7 @@ configurerequest(XCBEvent *event)
                         else
                         {   raisefocus(c);
                         }
-                        restack = 1;
+                        _restack = 1;
                         Debug("Flipped Client: [%u] XORed stack if occluded (Above if so, Below if not)", c->win);
                         break;
                 }
@@ -1019,7 +1019,7 @@ configurerequest(XCBEvent *event)
                     if(ISFLOATING(c))
                     {
                         setfloating(c, 0);
-                        restack = 1;
+                        _restack = 1;
                     }
 
                     DebugLog("Did not ignore");
@@ -1030,7 +1030,7 @@ configurerequest(XCBEvent *event)
                     if(!ISFLOATING(c) && !DOCKED(c))
                     {
                         setfloating(c, 1);
-                        restack = 1;
+                        _restack = 1;
                     }
                     DebugLog("Did not ignore");
                 }
@@ -1038,7 +1038,7 @@ configurerequest(XCBEvent *event)
         }
 
         /* stack order changed update it */
-        if(restack)
+        if(_restack)
         {   arrange(c->desktop);
         }
 

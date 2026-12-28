@@ -19,6 +19,7 @@
 #include "GArray/garray.h"
 #include "Shapes/shapes.h"
 #include "legacy/floating.h"
+#include "stacking.h"
 
 #ifndef MARK
 #define MARK    "Generic X Server Event Handler (XEH)"
@@ -104,6 +105,9 @@ WM
     XCBDisplay *dpy;                /* The current display  */
     Monitor *selmon;                /* Selected Monitor     */
     Monitor *mons;                  /* Monitors             */
+    Client *rstack;                 /* Global Stack Order   */
+    Client *rlast;                  /* Last Global Stck Ordr*/
+
     XCBKeySymbols *syms;            /* keysym alloc         */
     char *wmname;                   /* WM_NAME              */
 

@@ -463,6 +463,9 @@ clientinitdecor(Client *c, u32 inputmask)
 void
 clientinitfloat(Client *c)
 {
+    if(DOCKEDINITIAL(c))
+    {   return;
+    }
     if(!SHOULDBEFLOATING(c))
     {   return;
     }
@@ -523,19 +526,30 @@ clientinitmapstate(Client *c, XCBGetWindowAttributes *wa)
 }
 
 void
-clientinitmon(Client *c)
+clientinitmon(Client *c, bool mapped)
 {
     Monitor *m;
     Desktop *desk;
+
+    /* TODO: finish this */
+    (void)mapped;
+
+    /* alot of clents spawn in before setting their coords because of course they do
+     * This should be handled in CENTERCLIENT()
+     */
+    if(c->x == 0 && c->y == 0)
+    {   goto FALLBACK;
+    }
 
     m = recttomon(c->x, c->y, c->w, c->h);
 
     if(m)
     {   desk = m->desksel;
     }
-    /* fallback */
     else
-    {   desk = _wm.selmon->desksel;
+    {
+FALLBACK:
+        desk = _wm.selmon->desksel;
     }
 
     c->desktop = desk;
@@ -580,7 +594,6 @@ clientinitsizehints(Client *c, XCBSizeHints *size)
     else if(size->flags & XCB_SIZE_HINT_P_POSITION)
     {
     }
-
 
     /* apply contraints */
     resize(c, c->x, c->y, c->w, c->h, 1);
@@ -884,12 +897,6 @@ laststack(Desktop *desk)
     return desk->slast;
 }
 
-Client *
-lastrstack(Desktop *desk)
-{
-    return desk->rlast;
-}
-
 void
 managecleanup(void *replies[ManageClientLAST])
 {
@@ -1114,14 +1121,7 @@ manage(XCBWindow win, bool allow_unmapped_window, void *replies[ManageClientLAST
     /* this sets up the desktop which is quite important for some operations */
     clientinitcolormap(c, waattributes);
     clientinitgeom(c, wg);
-
-    c->desktop = _wm.selmon->desksel;
-    Debug("Initial geometry [%u]: (%d, %d), (%u, %u)", c->win, c->x, c->y, c->w, c->h);
-
-    if(!allow_unmapped_window && wg)
-    {   clientinitmon(c);
-    }
-
+    clientinitmon(c, allow_unmapped_window);
     clientinittrans(c, trans ? *trans : 0);
     clientinitwtype(c, wtypeunused);
     clientinitwstate(c, stateunused);
@@ -1151,38 +1151,81 @@ manage(XCBWindow win, bool allow_unmapped_window, void *replies[ManageClientLAST
 
     m = c->desktop->mon;
 
-    /* user specified position  */
-    if(sizehints & (XCB_SIZE_HINT_US_POSITION))
+    DebugLog("Client initial position: (%d, %d)", c->x, c->y);
+
+    u32 pos = sizehints & (XCB_SIZE_HINT_US_POSITION | XCB_SIZE_HINT_P_POSITION);
+
+    /* I KNEW GTK WAS BULLSHITING ME, AND EVERYBODY WAS TRYING TO MAKE ME FEEL LIKE I WAS LOSING MY MIND */
+    if((sizehints & pos) == pos)
+    {   goto AUTOPLACE;
+    }
+    /* user specified some position through the app so make sure it on the right monitor
+     */
+    if(sizehints & XCB_SIZE_HINT_US_POSITION)
+    {
+        if(c->x != 0 || c->y != 0)
+        {
+            /* trans can change monitor */
+            if(!trans || !*trans)
+            {
+                Monitor *tmpm = recttomon(c->x, c->y, c->w, c->h);
+
+                if(tmpm != m)
+                {
+                    DebugWarn("Client is on a different monitor than expected");
+                    setclientdesktop(c, tmpm->desksel);
+
+                    m = tmpm;
+                }
+            }
+        }
+    }
+    /* Some toolkits set the position hint, but don't actually set the position resulting in (0, 0) being the default position
+     * Most of the times this doesnt matter since the client will be big enough to be considered 'DOCKED'
+     * But sometimes dialog boxes are too small and need to be centered.
+     * fucking gtk bro no fixes since 2021
+     */
+    else if(sizehints & XCB_SIZE_HINT_P_POSITION)
     {
         if(SHOULDCENTER(c))
         {
             DebugLog("Ignoring Program set default position \"(%d, %d)\"", c->x, c->y);
             centerclient(c);
         }
-        else
-        {   DebugLog("Ignoring auto center");
-        }
     }
+    /* some apps delegate all the fucking work to the WM because that is a smart idea
+     * alacritty....
+     */
     else
     {
-        /* Some toolkits set the position hint, but don't actually set the position resulting in (0, 0) being the default position
-         * Most of the times this doesnt matter since the client will be big enough to be considered 'DOCKED'
-         * But sometimes dialog boxes are too small and need to be centered.
-         * fucking gtk bro no fixes since 2021
-         */
-        if(sizehints & XCB_SIZE_HINT_P_POSITION)
-        {
-            if(SHOULDCENTER(c))
-            {
-                DebugLog("Ignoring Program set default position \"(%d, %d)\"", c->x, c->y);
-                centerclient(c);
-            }
-        }
-
+AUTOPLACE:
         if(SHOULDCENTER(c))
-        {   centerclient(c);
+        {
+            if(trans && *trans)
+            {   DebugLog("Client has a transient skipping... ");
+            }
+            else
+            {
+                /* Client just wants us to position it cause yeah thats good app design */
+
+                Monitor *sel = _wm.selmon;
+
+                if(m != sel)
+                {
+                    DebugLog("Swawpped monitor to selmon because it specified no position hints");
+
+                    setclientdesktop(c, sel->desksel);
+
+                    m = sel;
+                }
+            }
+
+            DebugLog("Centering client as it has no position hints");
+            centerclient(c);
         }
     }
+
+    DebugLog("Client post position: (%d, %d)", c->x, c->y);
 
     (void)addclienthash(c, c->win);
     (void)addclienthash(c, c->decor->win);
@@ -1270,12 +1313,6 @@ nextstack(Client *c)
 }
 
 Client *
-nextrstack(Client *c)
-{
-    return c ? c->rnext : c;
-}
-
-Client *
 nextfocus(Client *c)
 {
     return c ? c->fnext : c;
@@ -1313,11 +1350,6 @@ prevstack(Client *c)
     return c ? c->sprev : c;
 }
 
-Client *
-prevrstack(Client *c)
-{
-    return c ? c->rprev : c;
-}
 
 Client *
 prevvisible(Client *c)
@@ -2034,12 +2066,6 @@ Client *
 startstack(Desktop *desk)
 {
     return desk->stack;
-}
-
-Client *
-startrstack(Desktop *desk)
-{
-    return desk->rstack;
 }
 
 void

@@ -462,6 +462,7 @@ STATIC_ASSERT(0, cannot_run_debug_with_ndebug)
  * The below macro 'MERGE_SORT_LINKED_LIST' falls under the above license.
  */
 #ifndef MERGE_SORT_LINKED_LIST
+/* THIS MERGE SORT IS STABLE */
 #define MERGE_SORT_LINKED_LIST(TYPE, CMP_FUNC, HEAD, TAIL, NEXT, PREV, IS_DOUBLE, IS_CIRCULAR)\
                         do                                                              \
                         {                                                               \
