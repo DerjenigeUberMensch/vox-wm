@@ -104,10 +104,24 @@ struct Monitor;
 
 struct Client *startrstack(void);
 struct Client *lastrstack(void);
+
+struct Client *startgfocus(void);
+struct Client *lastgfocus(void);
+
 struct Client *prevrstack(struct Client *c);
 struct Client *nextrstack(struct Client *c);
 
+struct Client *prevgfocus(struct Client *c);
+struct Client *nextgfocus(struct Client *c);
+
 void detachrstack(struct Client *c);
+void detachgfocus(struct Client *c);
+
+void appendgfocus(struct Client *c);
+void raisegfocus(struct Client *c);
+
+void attachgfocusafter(struct Client *start, struct Client *after);
+void attachgfocusbefore(struct Client *start, struct Client *before);
 
 void arrange2(struct Desktop **desks, size_t count);
 /* Arranges the windows in the specified desktop.

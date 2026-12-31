@@ -24,6 +24,16 @@ lastrstack(void)
 }
 
 Client *
+startgfocus(void)
+{   return _wm.gfocus;
+}
+
+Client *
+lastgfocus(void)
+{   return _wm.gflast;
+}
+
+Client *
 prevrstack(Client *c)
 {   return c ? c->rprev : NULL;
 }
@@ -31,6 +41,16 @@ prevrstack(Client *c)
 Client *
 nextrstack(Client *c)
 {   return c ? c->rnext : NULL;
+}
+
+Client *
+prevgfocus(Client *c)
+{   return c ? c->gfprev : NULL;
+}
+
+Client *
+nextgfocus(Client *c)
+{   return c ? c->gfnext : NULL;
 }
 
 void
@@ -46,6 +66,16 @@ detachrstack(Client *c)
     __detach_helper(detachrstack, Client, c, _wm.rstack, rnext, rprev, _wm.rlast);
 
     c->oldrank = 0;
+}
+
+void
+detachgfocus(Client *c)
+{
+    if(!c || (!c->gfprev && c != _wm.gfocus))
+    {   return;
+    }
+
+    __detach_helper(detachgfocus, Client, c, _wm.gfocus, gfnext, gfprev, _wm.gflast);
 }
 
 static void
@@ -64,6 +94,80 @@ appendrstack(Client *c)
 
     c->rprev = NULL;
     c->rnext = NULL;
+}
+
+void
+appendgfocus(Client *c)
+{
+    Client *last = _wm.gflast;
+
+    if(last)
+    {
+        __attach_after(last, c, gfnext, gfprev, _wm.gfocus, _wm.gflast);
+        return;
+    }
+
+    _wm.gfocus = c;
+    _wm.gflast = c;
+    c->gfprev = NULL;
+    c->gfnext = NULL;
+}
+
+void
+raisegfocus(Client *c)
+{
+    if(!c || c == _wm.gfocus)
+    {   return;
+    }
+
+    detachgfocus(c);
+
+    c->gfprev = NULL;
+    c->gfnext = _wm.gfocus;
+
+    if(_wm.gfocus)
+    {   _wm.gfocus->gfprev = c;
+    }
+    else
+    {   _wm.gflast = c;
+    }
+
+    _wm.gfocus = c;
+}
+
+void
+attachgfocusafter(Client *start, Client *after)
+{
+    if(!start || !after || start == after)
+    {   return;
+    }
+
+    detachgfocus(after);
+
+    __attach_after(start, after, gfnext, gfprev, _wm.gfocus, _wm.gflast);
+}
+
+void
+attachgfocusbefore(Client *start, Client *before)
+{
+    if(!start || !before || start == before)
+    {   return;
+    }
+
+    detachgfocus(before);
+
+    __attach_before(start, before, gfnext, gfprev, _wm.gfocus, _wm.gflast, raisegfocus);
+}
+
+static void
+updateglobalfocusranks(void)
+{
+    Client *c;
+    size_t i = 0;
+
+    for(c = startgfocus(); c; c = nextgfocus(c))
+    {   c->rstacknum = ++i;
+    }
 }
 
 void
@@ -186,8 +290,7 @@ __pop__stack(u8 reverse)
         {   continue;
         }
 
-        /* XOR bool, this is NOT a bitwise xor */
-        if(!best || (reverse ^ (!!stackpriority(best, c))))
+        if(!best || (reverse != (!!stackpriority(best, c))))
         {
             best = c;
             winner = m->desksel;
@@ -316,6 +419,8 @@ restackc(Desktop *desk, uint8_t force)
     /* TODO: Rewrite code to not need desk, fallback incase something breaks...*/
     (void)desk;
 
+    //force = 1;
+
     const u16 mask = XCB_CONFIG_WINDOW_SIBLING | XCB_CONFIG_WINDOW_STACK_MODE;
 
     XCBWindowChanges wc = {0};
@@ -355,6 +460,7 @@ restackc(Desktop *desk, uint8_t force)
 void
 reorder(Desktop *desk)
 {
+    updateglobalfocusranks();
     updatestackpriorityfocus(desk);
 
     MERGE_SORT_LINKED_LIST(Client, stackpriority, desk->stack, desk->slast, snext, sprev, 1, 0);
@@ -526,13 +632,10 @@ void
 updatestackpriorityfocus(Desktop *desk)
 {
     Client *c;
-    int i = 0;
     bool showdecor = USGetSetting(&_cfg, UseDecorations).data8[0];
 
     for(c = startfocus(desk); c; c = nextfocus(c))
     {
-        c->rstacknum = ++i;
-
         if(ISFLOATING(c) && DOCKED(c))
         {   setfloating(c, 0);
         }

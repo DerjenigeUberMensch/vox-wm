@@ -107,6 +107,10 @@ WM
     Monitor *mons;                  /* Monitors             */
     Client *rstack;                 /* Global Stack Order   */
     Client *rlast;                  /* Last Global Stck Ordr*/
+    Client *gfocus;                 /* Global focus stck ord*/
+    Client *gflast;                 /* Last global focus ord*/
+
+    size_t stackcount;              /* Global focus stack   */
 
     XCBKeySymbols *syms;            /* keysym alloc         */
     char *wmname;                   /* WM_NAME              */

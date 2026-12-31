@@ -184,6 +184,8 @@ struct Client
     Client *rprev;      /* Restack Prev             */
     Client *fnext;      /* The next focused client  */
     Client *fprev;      /* The previous focused clnt*/
+    Client *gfnext;     /* Global focus Next        */
+    Client *gfprev;     /* Global focus Prev        */
     struct Desktop *desktop;   /* Client Associated Desktop*/
     Decoration *decor;  /* Decoration AKA title bar.*/
 
@@ -193,7 +195,7 @@ struct Client
     char *instancename; /* Instance Name            */
     uint32_t *icon;     /* Array of icon values     */
 
-    uint16_t rstacknum; /* Used in calculating pos  */
+    uint16_t pad0;
     uint16_t flags;     /* Misc States              */
 
     uint32_t ewmhflags; /* EWMH types/states        */
@@ -201,6 +203,7 @@ struct Client
     XCBColormap colormap;   /* Clients colormap     */
 
     size_t oldrank;     /* LIS STORAGE              */
+    size_t rstacknum; /* Used in calculating pos  */
 };
 
 /* Applies the gravity shifts specified by the gravity onto the x and y coordinates.
@@ -225,13 +228,14 @@ void NonNullArg(1) clientinitnetwmdesktop(Client *c, XCBWindowProperty *netwmdes
 /* Initializes the Client decoration */
 void NonNull clientinitdecor(Client *c, uint32_t inputmask);
 /* Initializes the Clients floating status, based on clients flags/hints. _NET_WM_STATE/_NET_WM_WINDOW_TYPE */
-void NonNull clientinitfloat(Client *c);
+void NonNull clientinitfloat(Client *c, uint32_t sizehints);
 /* Initializes the Client geometry from the specified XCBWindowGeometry struct. */
 void NonNullArg(1) clientinitgeom(Client *c, XCBWindowGeometry *geometry);
 /* Initializes the Client window map state, and map iconic states. */
 void NonNullArg(1) clientinitmapstate(Client *c, XCBGetWindowAttributes *wa);
 /* Initializes the Client monitor. */
 void NonNullArg(1) clientinitmon(Client *c, bool mapped);
+void NonNullArg(1) clientinitpos(Client *c, XCBWindow trans, uint32_t sizehints);
 /* Updates size hints including user specified crap
  *
  * SEE XCB_SIZE_HINTS

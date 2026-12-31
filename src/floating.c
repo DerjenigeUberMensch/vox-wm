@@ -436,7 +436,7 @@ __FLOAT__TYPE__IS__FLOATING(
 }
 
 bool
-SHOULDBEFLOATING(Client *c)
+SHOULDBEFLOATING(Client *c, bool usepos)
                                 {
                                     /* Note dont check if ISFIXED(c) as games often set that option */
                                     const double htype = COULDBEFLOATINGHINTS(c);
@@ -522,10 +522,10 @@ SHOULDCENTER(Client *c)
                                 }
                             }
 
-                            bool offScreenBeforeX = c->x + WIDTH(c) < m->wx;
+                            bool offScreenBeforeX = c->x + WIDTH(c) <= m->wx;
                             bool offScreenAfterX = c->x - (WIDTH(c) - c->w) >= m->wx + m->ww;
 
-                            bool offScreenBeforeY = c->y + HEIGHT(c) < m->wy;
+                            bool offScreenBeforeY = c->y + HEIGHT(c) <= m->wy;
                             bool offScreenAfterY = c->y - (HEIGHT(c) - c->h) >= m->wy + m->wh;
 
                             if(offScreenBeforeX || offScreenAfterX || offScreenBeforeY || offScreenAfterY)
@@ -643,7 +643,7 @@ u32 WASDOCKEDVERT(Client *c)    {   const i16 wy = c->desktop->mon->wy;
                                     const i16 y = c->oldy;
                                     u16 h = OLDHEIGHT(c);
 
-                                    
+
                                     return (wy == y) && (wh == h);
                                 }
 u32 WASDOCKEDHORZ(Client *c)    {   const i16 wx = c->desktop->mon->wx;

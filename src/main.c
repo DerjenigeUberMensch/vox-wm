@@ -1610,6 +1610,9 @@ startupwm(void)
 
     _wm.rstack = NULL;
     _wm.rlast = NULL;
+    _wm.gfocus = NULL;
+    _wm.gflast = NULL;
+    _wm.stackcount = 0;
 }
 
 void

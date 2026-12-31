@@ -491,7 +491,7 @@ enternotify(XCBEvent *event)
     {
         /* this line saves a query to the server */
         if(target == _wm.root)
-        {    m = recttomon(rootx, rooty, 1, 1);
+        {   m = recttomon(rootx, rooty, 1, 1);
         }
         else
         {   m = wintomon(target);
@@ -501,6 +501,7 @@ enternotify(XCBEvent *event)
     if(m)
     {
         sync += (m != _wm.selmon);
+
         setmonsel(m);
 
         if(sync)
@@ -787,6 +788,8 @@ configurerequest(XCBEvent *event)
         i32 rw = c->w;
         i32 rh = c->h;
 
+        Desktop *prevdesk = c->desktop;
+
         if(ISDESKTOP(c))
         {
             if(mask & XCB_CONFIG_WINDOW_X)
@@ -1005,7 +1008,9 @@ configurerequest(XCBEvent *event)
 
                 /* set monitor if a client moved */
                 if(newmon && newmon != c->desktop->mon)
-                {   setclientdesktop(c, newmon->desksel);
+                {
+                    setclientdesktop(c, newmon->desksel);
+                    _restack = 1;
                 }
 
                 resizeclient(c, rx, ry, rw, rh);
@@ -1014,7 +1019,7 @@ configurerequest(XCBEvent *event)
                 if(ignoreAutoFloat || !(mask & geommask))
                 {   (void)0;
                 }
-                else if(!SHOULDBEFLOATING(c))
+                else if(!SHOULDBEFLOATING(c, 1))
                 {
                     if(ISFLOATING(c))
                     {
@@ -1039,7 +1044,13 @@ configurerequest(XCBEvent *event)
 
         /* stack order changed update it */
         if(_restack)
-        {   arrange(c->desktop);
+        {
+            if(prevdesk != c->desktop)
+            {   arrange(prevdesk, c->desktop);
+            }
+            else
+            {   arrange(c->desktop);
+            }
         }
 
         /* notify client no changes were made that they requested */
@@ -1982,10 +1993,11 @@ clientmessage(XCBEvent *event)
                         showhide(c);
 
                         if(old != desk)
-                        {   arrange(old);
+                        {   arrange(old, desk);
                         }
-
-                        arrange(desk);
+                        else
+                        {   arrange(desk);
+                        }
 
                         if(wasfocused && !ISVISIBLE(c))
                         {   focus(NULL);

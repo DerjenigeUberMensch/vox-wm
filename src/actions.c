@@ -159,7 +159,7 @@ ActionUserStats(void)
         Debug("====== NON-FLAG STATE ======");
         Debug("ISFIXED:             %s", GET_BOOL(ISFIXED(c)));
         Debug("NEVERHOLDFOCUS:      %s", GET_BOOL(NEVERHOLDFOCUS(c)));
-        Debug("SHOULDBEFLOATING:    %s", GET_BOOL(SHOULDBEFLOATING(c)));
+        Debug("SHOULDBEFLOATING:    %s", GET_BOOL(SHOULDBEFLOATING(c, 1)));
         Debug("ISSELECTED:          %s", GET_BOOL(ISSELECTED(c)));
         Debug("ISMAPPED:            %s", GET_BOOL(ISMAPPED(c)));
         Debug("ISMAXHORZ:           %s", GET_BOOL(ISMAXHORZ(c)));

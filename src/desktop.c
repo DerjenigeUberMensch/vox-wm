@@ -63,6 +63,7 @@ attachfocusafter(Client *start, Client *after)
 
     detachfocus(after);
     __attach_after(start, after, fnext, fprev, desk->focus, desk->flast);
+    attachgfocusafter(start, after);
 
     desk->sel = sel;
 }
@@ -83,6 +84,7 @@ attachfocusbefore(Client *start, Client *after)
 
     detachfocus(after);
     __attach_before(start, after, fnext, fprev, desk->focus, desk->flast, attachfocus);
+    attachgfocusbefore(start, after);
 
     desk->sel = sel;
 }
@@ -106,9 +108,6 @@ detachcompletely(Client *c)
     detach(c);
     detachfocus(c);
     detachstack(c);
-
-    /* TODO: Tehcncially this is uncessary and hsould only be done in unmanage but this is fine for now */
-    detachrstack(c);
 }
 
 void
@@ -271,7 +270,13 @@ raisefocus(Client *c)
 {
     Desktop *desk = c->desktop;
 
-    if(ISOVERRIDEREDIRECT(c) || desk->focus == c)
+    if(ISOVERRIDEREDIRECT(c))
+    {   return;
+    }
+
+    raisegfocus(c);
+
+    if(desk->focus == c)
     {   return;
     }
 
@@ -463,10 +468,15 @@ updatedesktopworkarea(void)
      * Reason: Apps should read this hint when designing their application *should*, doesnt mean they do though.
      *         Furthermore this simplifies things and apps trying to mess with our system a bit.
      */
-    data[x] = _wm.selmon->mx;
-    data[y] = _wm.selmon->my;
-    data[w] = _wm.selmon->mw;
-    data[h] = _wm.selmon->mh;
+
+    /* TODO:
+     * Apparntly our method of doing things was correct but EWMH says that we should set to all avialable space
+     * So lets just set to root and the entire root window to not deal with this bs.
+     */
+    data[x] = 0;
+    data[y] = 0;
+    data[w] = _wm.sw;
+    data[h] = _wm.sh;
 
     u32 i;
     u16 desktops = _wm.selmon->deskcount;

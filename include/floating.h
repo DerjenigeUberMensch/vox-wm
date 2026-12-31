@@ -19,7 +19,7 @@ uint32_t NonNull ISMAXHORZ(struct Client *c);
 uint32_t NonNull ISMAXVERT(struct Client *c);
 double NonNull COULDBEFLOATINGGEOM(struct Client *c);
 double NonNull COULDBEFLOATINGHINTS(struct Client *c);
-bool NonNull SHOULDBEFLOATING(struct Client *c);
+bool NonNull SHOULDBEFLOATING(struct Client *c, bool usepos);
 bool NonNull SHOULDCENTER(struct Client *c);
 uint32_t NonNull SHOULDMAXIMIZE(struct Client *c);
 uint32_t NonNull DOCKEDINITIAL(struct Client *c);
